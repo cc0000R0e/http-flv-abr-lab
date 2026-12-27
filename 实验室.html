@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTTP-FLV 切流实验室 · STM_01</title>
+<style>*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#070b12;--panel:#101722;--edge:#222e3f;--text:#f1f5ff;--muted:#9caec2;--mint:#45e9c5;--red:#ff876f;--mono:"Cascadia Mono","Consolas",monospace}
+body{margin:0;color:var(--text);background:radial-gradient(ellipse at 54% -20%,#12233480,transparent 70%),var(--bg);min-height:100vh;font:14px/1.5 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif}
+.wrap{width:94%;max-width:min(1540px,max(1150px,160vh));margin:auto}
+button,select,input{font:inherit;color:inherit}
+button{border:1px solid #303d4e;border-radius:8px;background:#172130;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-weight:550;gap:7px;min-height:36px;padding:0 14px;transition:background .16s,color .16s;white-space:nowrap}
+button:hover{background:#26364a;color:white}
+button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+button i,i[data-icon]{display:inline-flex}
+.square{width:36px;padding:0}
+.primary{color:#07211f;background:var(--mint);border-color:transparent;font-weight:700}
+.primary:hover{background:#86fadb;color:#07211f}
+.muted,.note,footer{color:var(--muted)}
+.mint{color:var(--mint)}.red{color:var(--red)}
+.row,.bar,.logo,nav,.right,footer,.segments{display:flex;align-items:center}
+.row,.bar,footer{justify-content:space-between;gap:14px}
+header{border-bottom:1px solid var(--edge);background:#080e17cc}
+.bar{height:68px}
+.logo{gap:11px;letter-spacing:-.5px;font-size:20px;font-weight:750}
+.logo span{font-weight:650}
+nav{height:100%;gap:clamp(17px,3.4vw,50px)}
+nav button,.text{border:0;background:transparent;padding:0;color:var(--muted)}
+nav button{height:100%;position:relative;font-size:15px;border-radius:0}
+nav button:hover,.text:hover{background:transparent;color:white}
+nav .on{color:var(--mint)}
+nav .on:after{position:absolute;content:"";height:3px;background:var(--mint);left:0;right:0;bottom:-1px}
+.right{gap:18px}
+.stamp,.kicker,.clock,.num,.stat b,.hud,.tag,.tier,.delta,td:not(:first-child),.logtime{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.stamp,.kicker{font-size:12px;letter-spacing:1px;color:#9bb3c9}
+.choices{margin:20px 0 16px}
+.segments{background:#0d1520;border:1px solid var(--edge);border-radius:10px;padding:4px;gap:2px;white-space:nowrap}
+.segments button{background:transparent;border:0;color:var(--muted);border-radius:6px;min-height:32px;padding:0 15px}
+.segments button.on{background:#253548;color:#f8fbff;box-shadow:inset 0 0 0 1px #334961}
+.segments button:hover{color:white}
+.config{color:var(--muted);font-size:13px;gap:18px}
+.config #brief b{font:600 14px var(--mono);color:#d3dfec}
+.config button{color:var(--text)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:15px;overflow:hidden}
+.monitor{--a:var(--red)}.monitor.ses{--a:var(--mint)}
+.mhead{padding:12px 18px;gap:10px;justify-content:flex-start}
+.tag{font-weight:bold;font-size:15px;letter-spacing:1px;color:var(--a);padding:1px 7px;border-radius:5px;background:color-mix(in srgb,var(--a) 12%,transparent)}
+.mhead strong{font-size:16px}
+.tier{margin-left:auto;font-size:14px;color:#e0ebff}
+.view{position:relative;isolation:isolate;background:#080d19;overflow:hidden}
+.view canvas{width:100%;display:block;aspect-ratio:1080 / 440}
+.hud{position:absolute;bottom:12px;font-size:13px;color:white;text-shadow:0 1px 4px black;letter-spacing:.8px}
+.pts{left:18px}.gop{right:18px}
+.badge{position:absolute;top:13px;left:16px;display:flex;align-items:center;gap:7px;font-size:12px;padding:4px 10px;color:white;background:#010613aa;border-radius:5px;font-weight:600}
+.badge:before,.key:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 8px #31ffbc66}
+.frozen .badge:before{background:var(--red);box-shadow:0 0 8px #fb6749}
+.freeze{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#06091857}
+.frozen .freeze{display:flex}
+.freeze span{display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:50%;background:#061024aa}
+.freeze span:before{content:"";width:26px;height:26px;border-radius:50%;border:3px solid #ffffff42;border-top-color:#fff;transform:rotate(var(--rot))}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);padding:15px 0}
+.stat{border-right:1px solid #263243;line-height:1.3;padding-left:clamp(14px,1.8vw,32px);color:var(--muted);font-size:13px}
+.stat:last-child{border:0}
+.stat div{margin-top:5px}
+.stat b{font-size:clamp(21px,1.8vw,28px);line-height:1.1;font-weight:600;color:var(--text)}
+.stat:first-child b{color:var(--a)}
+.unit{font:13px var(--mono)}
+.flow{display:flex;align-items:center;gap:12px;padding:11px 19px;border-top:1px solid #222d3c;font-size:12px;color:var(--muted)}
+.flow i{display:flex;gap:1px;height:7px;border-radius:4px;background:#243143;flex:1;overflow:hidden}
+.flow i em{height:100%;background:#929fff}.flow i em+em{background:#f5c869}
+.flow b{font:600 13px var(--mono);color:#adb8ff;display:inline-block;width:38px;text-align:right}
+.flow span:last-child b{color:#f5ce80}
+.timeline{margin-top:17px}
+.timehead{padding:10px 20px 2px}
+.timehead>.row{justify-content:flex-start;gap:10px}
+.key,.text{font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.key{font-weight:600;margin-left:8px}
+.key:before{background:currentColor;box-shadow:none;width:16px;height:3px;border-radius:3px}
+.timehead>.toolgroup{gap:22px}
+#graph{position:relative;height:clamp(100px,14vh,170px);margin:0 22px 5px 17px}
+#plot,#dist{display:block;width:100%;height:100%}
+#seek{position:absolute;inset:0 14px 0 44px;width:calc(100% - 58px);height:100%;margin:0;cursor:crosshair;opacity:0}
+#cursor{position:absolute;top:4px;bottom:26px;pointer-events:none;background:#e7edf7;width:1px;box-shadow:0 0 7px #ffffff70}
+#cursor:after{content:"";position:absolute;width:9px;height:9px;background:#f6ffff;border:2px solid #161e2c;border-radius:50%;top:-3px;left:-6px}
+#seek:focus-visible+#cursor{background:var(--mint);width:2px}
+.controls{border-top:1px solid var(--edge);padding:13px 20px}
+.playgroup{gap:9px;justify-content:flex-start}
+#play{min-width:116px;font-size:14px;min-height:38px}
+#speed{min-width:62px;padding:0 8px;font-family:var(--mono)}
+.clock{font-size:15px;margin-left:8px;white-space:nowrap}
+#insight{font-size:14px;color:#cad7e7;text-align:right}
+#insight b{color:var(--mint)}
+footer{font-size:12px;margin:15px 0 24px;color:#8496ac}
+kbd{font:12px var(--mono);padding:1px 5px;border:1px solid #334053;border-radius:4px}
+.subhead{margin:32px 0 23px}
+.kicker{color:var(--mint);margin-bottom:7px;letter-spacing:2px}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,2.4vw,33px);letter-spacing:-.8px}
+h2{font-size:18px}p{font-size:15px;line-height:1.85;color:#c1cee1;margin:13px 0 0}
+.guide article,.paper,.lower,.datatop{padding:24px 28px}
+.guide strong{font-size:19px}
+.lower,.paper{margin:20px 0 40px}
+.paper h2:not(:first-child){margin-top:23px}
+.diagram{display:grid;grid-template-columns:37px 1fr;align-items:center;gap:9px;color:var(--muted);font-size:13px;margin:18px 0}
+.lane{border-radius:5px;background:repeating-linear-gradient(90deg,#263248,#263248 1px,#1b2535 1px,#1b2535 14%);height:16px;overflow:hidden}
+.lane em{display:block;background:#929fff;height:100%;border-radius:4px}
+.lane:last-child em{background:#f5c869}
+.figures{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:16px 0 10px}
+.figures b{display:block;font:600 28px var(--mono);color:var(--mint)}
+.tablebox{overflow:auto}
+table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-size:15px}
+td,th{padding:12px;border-bottom:1px solid var(--edge)}
+th{font-size:13px;color:var(--muted);font-weight:550}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+tr:last-child td{border:0}
+.note{font-size:13px;color:var(--muted)}
+.analysis{display:grid;grid-template-columns:1.35fr 1fr;gap:4%;margin:15px 0;align-items:center}
+#dist{height:235px}
+#more td{padding-block:9px}
+dialog{width:min(490px,100%);margin:0 0 0 auto;border:0;border-left:1px solid #2e3d50;background:#101925;color:var(--text);height:100%;max-height:100%;max-width:100%;padding:0 25px 24px}
+dialog::backdrop{background:#030712ac;backdrop-filter:blur(3px)}
+.drawerhead{padding:20px 0;border-bottom:1px solid var(--edge);margin-bottom:20px;position:sticky;top:0;background:#101925;z-index:2}
+#content label{display:block;margin:18px 0}
+#content input{accent-color:var(--mint);width:100%;margin:12px 0 0;cursor:pointer}
+#content output{font:600 15px var(--mono);color:var(--mint)}
+#content .primary{flex:1}
+.log{width:100%;justify-content:flex-start;gap:11px;border:0;border-radius:0;border-bottom:1px solid var(--edge);padding:12px 0;text-align:left;font-size:13px;background:transparent;font-weight:400;white-space:normal}
+.log:hover{background:#1c2837}
+.logtime{color:#90a4bd}
+@media(max-height:850px) and (min-width:901px){
+.bar{height:56px}.choices{margin:12px 0}.mhead{padding:9px 15px}.stats{padding:11px 0}.timeline{margin-top:12px}.flow{padding:9px 16px}.timehead{padding-top:4px}.controls{padding:9px 15px}#graph{height:clamp(84px,12vh,100px)}footer{margin-top:10px}.stat div{margin-top:2px}
+}
+@media(max-width:1140px){
+.stamp,.keys{display:none}.config{gap:11px}.segments button{padding:0 10px}.stat{padding-left:14px}.wrap{width:95%}.flow{padding:10px;gap:7px}.flow b{width:32px}.pair{gap:12px}.controls{gap:12px}.analysis{grid-template-columns:1fr 1fr}.timehead{padding-inline:16px}
+}
+@media(max-width:900px){
+.bar{height:62px}.logo{font-size:17px}.config #brief{display:none}.pair{gap:10px}.flow{font-size:11px}.flow i{display:none}.flow{justify-content:space-between}.stat,.unit{font-size:11px}.stat b{font-size:19px}.stat{padding-left:9px}.mhead{padding:10px;gap:6px}.mhead strong,.tier,.tag{font-size:13px}.hud{font-size:11px;bottom:6px}.analysis{grid-template-columns:1fr;gap:20px}.lower>.row,.controls{flex-wrap:wrap}#insight{text-align:left}.controls{padding:10px 16px}.timehead>.toolgroup{gap:10px}
+}
+@media(max-width:680px){
+.wrap{width:94%}.bar{flex-wrap:wrap;height:auto;gap:3px;padding-top:10px}.logo{font-size:17px}nav{order:3;width:100%;height:41px;justify-content:center;gap:30px}nav button{font-size:14px}.choices{gap:5px;margin:12px 0}.segments{gap:0;padding:3px}.segments button{padding:0 6px;font-size:12px}.config button{min-width:36px;padding:0 8px;font-size:0;gap:0}.pair{grid-template-columns:1fr}.mhead{padding:7px 11px}.stats{padding:8px 0}.stat{padding-left:12px}.stat div{margin-top:1px}.flow{padding:6px 10px}.flow i{display:flex}.timeline{margin-top:11px}.timehead{padding:6px 11px;flex-wrap:wrap;gap:1px}.timehead>.row{gap:5px}.timehead .key{margin-left:4px}.timehead .unit,.toolgroup i{display:none}.timehead .text{font-size:12px}.key:before{width:8px}#graph{margin:0 7px;height:105px}#play{min-width:87px;padding:0 10px}.clock{font-size:12px;margin-left:0}.playgroup{gap:5px}#speed{min-width:44px}.controls{padding:10px;gap:8px}#insight{font-size:13px}.subhead{margin:20px 0;align-items:flex-start;flex-direction:column}.lower,.paper,.datatop,article.panel{padding:17px 14px}.figures{grid-template-columns:1fr;gap:10px}.figures b{display:inline-block;width:110px;font-size:21px}.guide strong{font-size:17px}.badge{top:8px;left:10px;font-size:10px}.hud{font-size:10px}.freeze span{width:38px;height:38px}.freeze span:before{width:18px;height:18px}
+}
+</style></head>
+<body>
+<header><div class="wrap bar">
+  <div class="logo"><svg viewBox="0 0 40 40" width="36" fill="none"><path d="M4 13H14L23 27H35M4 27H14L23 13H35" stroke="#40e6c4" stroke-width="3.6"/><path d="M28 6L36 13L28 20M28 20L36 27L28 34" stroke="#40e6c4" stroke-width="3.4"/></svg><div>HTTP-FLV <span>切流实验室</span></div></div>
+  <nav><button data-page="live" class="on">双屏演示</button><button data-page="data">批量实验</button><button data-page="guide">论文对照</button></nav>
+  <div class="right"><span class="stamp">STM_01 &nbsp; / &nbsp; 帧级仿真</span><button class="square" id="full" aria-label="切换全屏" title="全屏 · F"><i data-icon="full"></i></button></div>
+</div></header>
+<main class="wrap">
+<section id="live">
+  <div class="row choices">
+    <div class="segments" id="scenes"></div>
+    <div class="row config"><span id="brief"></span><button id="settings"><i data-icon="adjust"></i>参数</button></div>
+  </div>
+  <div id="screens" class="pair"></div>
+  <div class="panel timeline">
+    <div class="row timehead"><div class="row"><b>可播缓冲</b><span class="muted unit">ms</span><span class="key red">CES</span><span class="key mint">SES</span></div>
+      <div class="row toolgroup"><button id="moment" class="text"><i data-icon="focus"></i>关键时刻</button><button id="events" class="text"><i data-icon="list"></i>事件记录</button></div>
+    </div>
+    <div id="graph"><canvas id="plot" aria-label="两组可播缓冲随实验时间的变化"></canvas>
+      <input type="range" id="seek" min="0" max="14000" step="10" value="0" aria-label="拖动查看任一时刻"><div id="cursor"></div>
+    </div>
+    <div class="row controls">
+      <div class="row playgroup"><button id="play" class="primary"></button>
+      <button id="replay" class="square" title="复位 · R" aria-label="复位"><i data-icon="reset"></i></button>
+      <button id="speed" title="调整速度">1×</button><div class="clock"><span id="time"></span> <span class="muted">/ 14.00 s</span></div></div>
+      <span id="insight"></span>
+    </div>
+  </div>
+  <footer><span>离线帧级仿真 · 两组共用同一条链路轨迹和切换指令 · 赛车画面由播放时间驱动</span><span class="keys"><kbd>Space</kbd> 播放 / 暂停 &nbsp; <kbd>←</kbd> <kbd>→</kbd> 步进 &nbsp; <kbd>F</kbd> 全屏</span></footer>
+</section>
+<section id="data" hidden>
+  <div class="row subhead"><div><div class="kicker">PAIRED TRIALS &nbsp; / &nbsp; 04 × 100</div><h1>同一条链路，换谁执行切流？</h1></div>
+    <button id="csv" class="primary"><i data-icon="down"></i>导出 400 对数据</button></div>
+  <div class="panel datatop">
+    <div class="tablebox"><table><thead><tr><th>合成场景</th><th class="red">CES 卡顿</th><th class="mint">SES 卡顿</th><th>均差 CES − SES</th><th>95% 区间</th><th>有效配对</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p class="note">单位为 ms。主指标从首次切换请求计至新流首帧呈现，包含重试，仅对双方完成切换的样本求均值。区间由 1,000 次配对自助抽样估算，仅反映合成样本的波动。</p>
+  </div>
+  <div class="panel lower">
+    <div class="row"><h2 id="trialName"></h2><div id="trialbuttons" class="segments"></div></div>
+    <div class="analysis">
+      <div><canvas id="dist" aria-label="每对试验的切换卡顿差"></canvas><p class="note" id="distinfo"></p></div>
+      <div class="tablebox"><table><thead><tr><th>均值或比例</th><th class="red">CES</th><th class="mint">SES</th></tr></thead><tbody id="more"></tbody></table></div>
+    </div>
+    <p class="note">批量参数独立于演示。弱网和回源组共用 2–5 Mbps、50–200 ms RTT、0.5%–5% 损耗参数，后者增加 1,100 ms 回源。充足带宽和升档组使用 11–17 Mbps、10–40 ms RTT、0%–0.18% 损耗参数。单次回源演示另选 6 Mbps，展示等候的代价。</p>
+  </div>
+</section>
+<section id="guide" hidden>
+  <div class="subhead"><div class="kicker">PAPER &nbsp; / &nbsp; §4 · §6.1 · §7.1</div><h1>客户端决定切到哪一档，谁决定从哪一帧开始？</h1></div>
+  <div class="pair guide">
+    <article class="panel"><strong class="red">CES &nbsp; 客户端执行</strong><div class="diagram"><span>旧流</span><div class="lane"><em style="width:80%"></em></div><span>新流</span><div class="lane"><em style="margin-left:42%;width:58%"></em></div></div>
+    <p>客户端按最近收到的完整帧 PTS + 1 ms 发起请求。旧流继续下发，直到收齐旧流下一关键帧和新流首个关键帧、播完目标 GOP，才切换并重置旧流。</p><p>边缘改动少，切换期间两路可能争用同一条接入链路。新帧未及时到达时，客户端会撤销并重试。</p></article>
+    <article class="panel"><strong class="mint">SES &nbsp; 服务端执行</strong><div class="diagram"><span>旧流</span><div class="lane"><em style="width:56%"></em></div><span>新流</span><div class="lane"><em style="margin-left:56%;width:44%"></em></div></div>
+    <p>客户端携带会话标识。边缘在发送旧关键帧前检查新档缓存，首次可限时等待。若有同 PTS 关键帧，就在原媒体流上拼接，避免两路并发。</p><p>若目标帧已过期，可向前跳到较新的缓存关键帧。若暂时不满足条件，续发旧 GOP。边缘需维护会话并理解媒体时间戳。</p></article>
+  </div>
+  <div class="panel paper"><h2>论文线上 A/B 结果</h2>
+    <div class="figures"><div><b>−13.3%</b>降档单次切换卡顿时长</div><div><b>+35.5%</b>降档平滑切换比例</div><div><b>−28.7%</b>弱网会话视频卡顿率</div></div>
+    <p>三个数字均为作者报告的 SES 相对 CES 的变化，分别来自图 7 和图 6。平滑的判据是新旧相邻展示帧的 PTS 差小于 100 ms。图 9 的 4.7% 属于启用 ABR 与关闭 ABR 的另一组对照。</p>
+    <h2>这套模型能验证什么？</h2><p>把切换决策固定下来，改变执行方，观察带宽竞争、缓存等待和播放停顿。每 10 ms 分配下行预算，按 25 fps 生成对齐的 GOP。损耗只折减有效吞吐，单向时延按 RTT 的一半向上取整至时间步。未实现真实 FLV 封装、QUIC 拥塞控制、CCTK 或 CDN 部署。场景和批量结果均来自本地模型，无法推算线上改善幅度。</p>
+    <p class="note">Le Zhang et al. &nbsp; <i>Adaptive Bitrate Live Streaming over HTTP-FLV: A Practical System Perspective.</i> &nbsp; SIGCOMM 2026, pp. 730–742. &nbsp; DOI 10.1145/3789240.3829169</p>
+  </div>
+</section>
+</main>
+<dialog id="drawer"><div class="row drawerhead"><h2 id="drawerTitle"></h2><button class="square" id="close" aria-label="关闭"><i data-icon="x"></i></button></div><div id="content"></div></dialog>
+<script>/* Paired HTTP-FLV handoff model. Time and media PTS are in ms, payload in kbit.
+ * This file is shared by the standalone page and the command-line experiment.
+ * It simulates the switching protocol, not the QUIC congestion controller.
+ */
+(function (root) {
+  'use strict';
+  const DT = 10, FRAME = 40, DURATION = 14000, CHANGE = 3600;
+  const base = {
+    before: 12, after: 2.6, rtt: 140, loss: 2, buffer: 480, fetch: 0,
+    gop: 1000, request: 4100, old: 6, next: 1.6, share: 50,
+    cacheWindow: 2400, cacheWait: 180, dtsWait: 100, lag: 0, resume: 160, seed: 26,
+  };
+  const presets = {
+    weak:  {...base, label:'弱网降档'},
+    good:  {...base, label:'充足带宽', after:14, rtt:30, loss:0.1},
+    cold:  {...base, label:'回源延迟', fetch:1100, after:6, rtt:120, loss:1.5},
+    up:    {...base, label:'恢复升档', before:2.8, after:12, old:1.6, next:6, rtt:40, loss:0.1}
+  };
+  function random(seed) {
+    let s=seed>>>0;
+    return function () {
+      s=(Math.imul(s,1664525)+1013904223)>>>0;
+      return s/4294967296;
+    };
+  }
+  const ceil=(x,b)=>Math.ceil(x/b)*b;
+  const floor=(x,b)=>Math.floor(x/b)*b;
+  function network(c) {
+    const rng=random(c.seed), cap=[];
+    let a=0;
+    for (let t=0; t<DURATION; t+=DT) {
+      if (t%100===0) a=0.55*a+0.45*(2*rng()-1);
+      const rate=t<CHANGE ? c.before : c.after;
+      cap.push(rate*(1+0.14*a)*(1-c.loss/100));
+    }
+    return cap;
+  }
+  function size(pts,rate,gop) {
+    // Key frame = 4 times the mean frame. One GOP carries exactly rate*gop kbit.
+    const n=gop/FRAME;
+    return rate*FRAME*(pts%gop===0?4:(n-4)/(n-1));
+  }
+  function simulate(c,mode,trace,detail=true) {
+    const ces=mode==='CES', G=c.gop, d=ceil(c.rtt/2,DT);
+    const out=[], events=[], arrivals=[], controls=[], streams=[];
+    const add=(t,kind,label)=>{ if(detail)events.push({t,kind,label}); };
+    function stream(pts,rate) {
+      const s={pts,rate,from:pts,partial:0,received:pts,sent:0,dead:false};
+      streams.push(s);
+      return s;
+    }
+    const old=stream(c.buffer,c.old);
+    let fresh=null, edgeNew=null, plan=null, serverCut=null, switched=null;
+    let head=0, stalls=0, count=0, waiting=false, total=0, dual=0, sentOld=0, sentNew=0;
+    let trials=0, canceled=0, retryAt=null, lastAttempt=0, initialStalls=0, lastStalls=0;
+    let cacheAt=Infinity, firstCheck=null, n=0, hold=false, session=false;
+    let oldStop=Infinity, ignore=0, checkCount=0, latest='稳定播放';
+    let cursor=0, ctrl=0, oldFirstKey=null;
+    const tell=(t,k,s)=>{ add(t,k,s); latest=s; };
+    function request(t) {
+      // Latest complete old frame has PTS old.received - FRAME.
+      const pos=old.received-FRAME+1;
+      trials++; lastAttempt=t; lastStalls=stalls;
+      plan={id:trials,pos,boundary:ceil(pos,G),at:t+d};
+      controls.push(plan);
+      tell(t,'request',ces?(trials>1?'重试 · ':'')+'请求新流，start_pos = '+pos+' ms':'携带会话标识请求切换');
+    }
+    function send(s,budget,t,live) {
+      if (!s || s.dead || budget<=0) return 0;
+      let used=0;
+      while(s.pts<=live && budget-used>1e-8) {
+        // Never cross into a new old GOP without rechecking the edge decision.
+        if (!ces && s===old && session && s.pts%G===0 && s.partial===0 && oldFirstKey!==s.pts) break;
+        const z=size(s.pts,s.rate,G);
+        const q=Math.min(z-s.partial,budget-used);
+        used+=q; s.partial+=q; s.sent+=q;
+        if (s.partial+1e-7>=z) {
+          arrivals.push({at:t+DT+d,s,pts:s.pts});
+          s.partial=0; s.pts+=FRAME;
+        }
+      }
+      return used;
+    }
+    for(let t=0;t<DURATION;t+=DT) {
+      const live=t+c.buffer, newLive=live-c.lag;
+      const minKey=ceil(Math.max(0,newLive-c.cacheWindow),G);
+      while(cursor<arrivals.length && arrivals[cursor].at<=t) {
+        const f=arrivals[cursor++];
+        f.s.received=f.pts+FRAME;
+        if(f.s===fresh && f.pts===fresh.from) add(t,'key','新流首个关键帧收齐');
+      }
+      if (t===CHANGE) tell(t,'network','链路切换至 '+c.after+' Mbps');
+      if (t===c.request) { initialStalls=stalls; request(t); }
+      if (retryAt!==null && old.received>retryAt) {
+        retryAt=null; request(t);
+      }
+      while(ctrl<controls.length && controls[ctrl].at<=t) {
+        const msg=controls[ctrl++];
+        cacheAt=Math.min(cacheAt,t+c.fetch);
+        if (!ces) session=true;
+        if (ces && plan && msg.id===plan.id) edgeNew=msg;
+        if (t<cacheAt) tell(t,'fetch','缓存未命中，等待回源');
+      }
+      if (t===cacheAt && c.fetch) tell(t,'cache','目标档位已到达边缘');
+      if (ces && edgeNew && !fresh && t>=cacheAt) {
+        fresh=stream(Math.max(edgeNew.boundary,minKey),c.next);
+        edgeNew=null;
+        tell(t,'parallel','并行拉流，等待两路关键帧');
+      }
+      if (!ces && session && !fresh && old.pts%G===0 && old.partial===0 && oldFirstKey!==old.pts && old.pts<=live) {
+        // Algorithm 1: the two finite waits only apply at the first old key frame.
+        if(firstCheck===null) firstCheck=t;
+        const a=Math.max(firstCheck,Math.min(cacheAt,firstCheck+c.cacheWait));
+        const ready=t>=cacheAt && newLive>=old.pts;
+        hold=n===0 && !ready && t<a+c.dtsWait;
+        if (!hold) {
+          checkCount++;
+          const match=ready && old.pts>=minKey;
+          const skip=t>=cacheAt && minKey>old.pts && minKey<=newLive;
+          if(match || skip) {
+            serverCut=old.pts;
+            fresh=stream(match?old.pts:minKey,c.next);
+            old.dead=true;
+            tell(t,'splice',match?'边缘在同一 PTS 拼接新流':'旧帧已过期，向前跳到可用关键帧');
+          } else {
+            oldFirstKey=old.pts;
+            n++;
+            tell(t,'defer','本次未对齐，续发一个旧 GOP');
+          }
+        } else if(firstCheck===t) tell(t,'wait','首个 GOP 边界，限时等待新流');
+      }
+      if (ces && !switched && plan && head>=plan.boundary-100 && !(fresh && fresh.received>fresh.from)) {
+        // Defer a same-target retry until reception has advanced, avoiding a retry loop.
+        if(fresh) {fresh.stop=t+d; ignore+=fresh.sent; fresh=null;}
+        edgeNew=null; canceled++;
+        retryAt=plan.boundary;
+        plan=null;
+        tell(t,'abort','新帧未到，撤销请求并续播旧流');
+        if(old.received>retryAt) {retryAt=null; request(t);}
+      }
+      const cut=ces?(plan?plan.boundary:Infinity):(serverCut??Infinity);
+      const both=!!fresh && fresh.received>fresh.from && (!ces || old.received>cut);
+      const threshold=waiting ? c.resume : DT;
+      if(!switched && head>=cut && both && fresh.received-fresh.from>=threshold) {
+        switched={t,cut,start:fresh.from,gap:fresh.from-cut+FRAME,
+          stall:stalls-initialStalls,attemptStall:stalls-lastStalls,attemptAt:lastAttempt};
+        head=fresh.from;
+        if (ces) oldStop=t+d;
+        tell(t,'render',ces?'新流首帧呈现，发出旧流重置':'新流首帧呈现');
+      }
+      if(t===oldStop) {old.dead=true; add(t,'reset','边缘停止发送旧流');}
+      const playable=switched?fresh.received-head:
+        Math.min(old.received,cut)-head+(both?fresh.received-fresh.from:0);
+      const paused=playable<threshold;
+      if (paused!==waiting) {
+        if(paused) count++;
+        add(t,paused?'stall':'resume',paused?'可播缓冲耗尽，画面冻结':'可播帧到达，恢复播放');
+        waiting=paused;
+      }
+      const rate=trace[t/DT], budget=rate*DT;
+      // Requests reset in flight can still use the link until the edge receives the reset.
+      const extra=streams.filter(s=>s.stop && t<s.stop);
+      let o=0,j=0,ab=0;
+      for (const s of extra) {
+        const b=send(s,budget/(extra.length+1),t,newLive);
+        ab+=b; ignore+=b;
+      }
+      const left=budget-ab;
+      if(!hold) o=send(old,left*(fresh?c.share/100:1),t,live);
+      j=send(fresh,left-o,t,newLive);
+      if(!hold) o+=send(old,left-o-j,t,live);
+      if (o>0.000001 && j+ab>0.000001) dual+=DT;
+      total+=o+j+ab; sentOld+=o; sentNew+=j+ab;
+      if (detail) out.push({t,head,buffer:playable,stall:stalls,paused,dual,
+        rate,old:o/DT,next:(j+ab)/DT,used:total,changed:!!switched,latest,
+        waiting:hold,attempts:trials,cut:Number.isFinite(cut)?cut:null});
+      if(paused) stalls+=DT; else head+=DT;
+    }
+    let discarded=ignore;
+    if(ces && switched) {
+      for (let p=switched.cut;p<old.pts;p+=FRAME) discarded+=size(p,c.old,G);
+      if(old.pts>=switched.cut) discarded+=old.partial;
+    }
+    const s=switched;
+    const result={
+      mode,success:+!!s,first:+(!!s && trials===1),attempts:trials,aborts:canceled,
+      smooth:s?+(s.gap<100):null,gap:s?s.gap:null,render:s?s.t:null,
+      latency:s?s.t-c.request:null,stall:s?s.stall:null,attemptStall:s?s.attemptStall:null,
+      window:stalls-initialStalls,all:stalls,episodes:count,overlap:dual,waste:discarded/8,
+      kb:total/8,oldKB:sentOld/8,nextKB:sentNew/8,checks:checkCount,
+    };
+    return {result,events,out};
+  }
+  function pair(c,detail=true) {
+    const trace=network(c);
+    return {c,ces:simulate(c,'CES',trace,detail),ses:simulate(c,'SES',trace,detail)};
+  }
+  function sample(name,i) {
+    const c={...presets[name]}, r=random(98765+i*7919), weak=name==='weak'||name==='cold';
+    c.after=+(weak?2+3*r():11+6*r()).toFixed(2);
+    c.rtt=weak?50+10*Math.floor(16*r()):10+10*Math.floor(4*r());
+    c.loss=+(weak?0.5+4.5*r():0.18*r()).toFixed(2);
+    c.buffer=40*(8+Math.floor(13*r()));
+    c.request=3900+10*Math.floor(81*r());
+    c.seed=1000+i;
+    return c;
+  }
+  function run(name,n=100,overrides={}) {
+    return Array.from({length:n},(_,i)=>{
+      const c={...sample(name,i),...overrides};
+      const p=pair(c,false);
+      return {c,ces:p.ces.result,ses:p.ses.result};
+    });
+  }
+  function mean(a){return a.length?a.reduce((x,y)=>x+y,0)/a.length:null;}
+  function summary(rows,key) {
+    const pairs=rows.filter(p=>p.ces[key]!=null && p.ses[key]!=null);
+    const ces=mean(pairs.map(p=>p.ces[key])),ses=mean(pairs.map(p=>p.ses[key]));
+    if (!pairs.length) return {n:0,ces:null,ses:null,delta:null,lo:null,hi:null};
+    const d=pairs.map(p=>p.ces[key]-p.ses[key]), r=random(3829169);
+    const scores=Array.from({length:1000},()=>{
+      let s=0;
+      for(let i=0;i<d.length;i++)s+=d[Math.floor(r()*d.length)];
+      return s/d.length;
+    }).sort((x,y)=>x-y);
+    return {n:d.length,ces,ses,delta:mean(d),lo:scores[24],hi:scores[974]};
+  }
+  function csv(rows) {
+    const cols=['scenario','seed','before','after','rtt','loss','buffer','request','fetch','share','gop','old','next','lag','cacheWindow','cacheWait','dtsWait','resume'];
+    const keys=Object.keys(rows[0].ces);
+    return [cols.concat(keys.map(k=>'CES_'+k),keys.map(k=>'SES_'+k)).join(','),
+      ...rows.map(x=>[x.c.label,...cols.slice(1).map(k=>x.c[k]),...keys.map(k=>x.ces[k]),...keys.map(k=>x.ses[k])].join(','))].join('\r\n');
+  }
+  const api={DT,FRAME,DURATION,CHANGE,presets,network,size,pair,run,summary,csv};
+  if(typeof module==='object' && module.exports) module.exports=api;
+  else root.FLV=api;
+})(globalThis);
+</script><script>// Original procedural race feed. Only presentation time drives the camera.
+const drawDrive = (() => {
+  const W=1080, H=440, Y=237;
+  let ctx;
+  function layer(w,h) {
+    const c=document.createElement('canvas'); c.width=w; c.height=h;
+    ctx=c.getContext('2d'); return c;
+  }
+  let seed=3829;
+  function rng(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+  function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h);}
+  function gradient(y,h,...a) {
+    const g=ctx.createLinearGradient(0,y,0,y+h);
+    a.forEach((v,i)=>g.addColorStop(i/(a.length-1),v)); return g;
+  }
+  function glow(x,y,w,h,col) {
+    ctx.save(); ctx.translate(x,y);ctx.scale(w,h);
+    const g=ctx.createRadialGradient(0,0,0,0,0,1);
+    g.addColorStop(0,col);g.addColorStop(1,col.slice(0,7)+'00');
+    rect(-1,-1,2,2,g);ctx.restore();
+  }
+  function polygon(c,...p){
+    ctx.beginPath();ctx.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);
+    ctx.closePath();ctx.fillStyle=c;ctx.fill();
+  }
+  function line(c,w,...p){
+    ctx.beginPath();ctx.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);
+    ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke();
+  }
+  const sky=layer(W,H);
+  rect(0,0,W,Y+1,gradient(0,Y,'#071332','#233276','#8249a8','#f56097','#ffae75'));
+  glow(545,161,365,213,'#ff606dbb');
+  for(let i=0;i<480;i++){
+    let x=rng()*W,y=rng()*160,l=rng()*1.65;
+    rect(x,y,l,l,'#f8fcff99'); if(l>1.62)glow(x,y,6,6,'#9fe6ffbb');
+  }
+  for(let i=0;i<90;i++){
+    let x=rng()*W,y=26+rng()*148;
+    polygon(i%3?'#ffabba30':'#47186525',x,y,x+80*rng()+4,y+0.5,x+140*rng(),y+2,x-20,y+2);
+  }
+  glow(540,145,190,186,'#ff9844ec');
+  ctx.save();ctx.beginPath();ctx.arc(540,149,100,0,Math.PI*2);ctx.clip();
+  let sun=gradient(47,165,'#fffaba','#ffcb68','#ff795a','#ff336c','#ff3698');
+  rect(430,45,222,75,sun);
+  for(let y=121,i=0;y<245;i++,y+=12) rect(430,y,220,11-i*0.89,sun);
+  ctx.restore();
+  for(let k=0;k<3;k++){
+    const color=['#9951a4','#713685','#4e2877'][k];
+    let bx=0,by=140;
+    for(let x=0;x<=W+30;x+=10+rng()*25){
+      const y=220-Math.abs(x-540)*0.19+35*Math.sin(x/60+k)*Math.min(1,Math.abs(x-540)/120)+rng()*27+k*18-32;
+      polygon(color,bx,by,x,y,x,241,bx,241);
+      if(y<by)polygon('#ff919938',x,y,bx,by,bx+4,by+16);
+      bx=x;by=y;
+    }
+  }
+  function city(x,base,w,h,k,side) {
+    const top=base-h, dx=side?w*0.68:w*0.29, col=['#723b8d','#351e67','#101a45','#07132f'][k];
+    rect(x,top,w,h,col);
+    rect(x+dx,top,side?w-dx:-dx,h,'#25336d88');
+    const light=rng()>.4?'#42dfff':'#fb5faf';
+    if(rng()>.72){
+      rect(x+w*.2,top-h*.065,w*.5,h*.07,col);rect(x+w*.4,top-h*.2,1,h*.2,col);
+      rect(x+w*.4,top-h*.2,1.5,2,'#ffc6d5');
+    }
+    if(k>0){
+      line(light+'aa',1,x,top,x+w,top);rect(x+dx,top,1,h,light+'55');
+      if(w>22 && rng()>.3){rect(x+w*.12,top+5,2,h*.54,light);glow(x+w*.12,top+h*.25,14,h*.5,light+'88');}
+    }
+    const sx=Math.max(3,w/8);
+    for(let i=2;i<w-2;i+=sx)for(let j=4;j<h-2;j+=3+k*1.2) {
+      if (rng()>.65)rect(x+i,top+j,sx*.53,1.3,rng()>.87?'#ffbd9588':light+(rng()>.45?'8a':'45'));
+    }
+    if(k>=2 && w>30 && rng()>.63) {
+      let a=x+w*.2,b=top+h*.21;
+      rect(a,b,w*.6,7,light+'aa');rect(a+2,b+2,w*.4,1,'#ffffff');
+    }
+  }
+  for(let k=0;k<4;k++){
+    for(let x=0;x<W;){
+      let r=Math.abs(x-540)/540, w=(8+rng()*26)*(0.4+k*.42);
+      if (r>.07+k*.15)city(x,240,w,13+Math.pow(r,1.55)*(80+rng()*160)*(0.5+k*.32),k,x<540);
+      x+=w+1+rng()*4;
+    }
+  }
+  glow(538,223,236,70,'#ff7487ee');
+  glow(540,238,115,30,'#ffce96ce');
+  for(let i=0;i<17000;i++) rect(rng()*W,rng()*Y,1,1,'#fff8e714');
+  const car=layer(440,216);
+  ctx.translate(220,0);
+  glow(0,156,212,48,'#030520ff');glow(0,155,179,23,'#000007ff');
+  glow(0,163,155,22,'#0accfbd0');glow(0,170,170,32,'#1453ff99');
+  // Rear silhouette, wheel wells, glass, deck, and paired tail lamps.
+  for(let side of [-1,1]){
+    ctx.save();ctx.scale(side,1);
+    polygon('#050419',104,105,166,106,164,159,157,166,118,166,115,152);
+    polygon('#4c396f',112,61,132,55,151,56,149,64,125,66,119,73);
+    line('#9af6ff',1.5,125,57,151,56);
+    ctx.restore();
+  }
+  polygon('#141033',-166,127,-175,93,-164,77,-120,64,-83,28,-53,23,53,23,83,28,120,64,164,77,175,93,166,127,153,151,-153,151);
+  polygon(gradient(22,55,'#ffe2ff','#bb7fd7','#55348a','#211e54'),-139,75,-85,28,-53,22,53,22,85,28,139,75);
+  polygon(gradient(30,47,'#0f1240','#3d2862','#8d5496'),-111,65,-74,31,-52,29,52,29,74,31,111,65);
+  for (let y=37;y<65;y+=6) line('#100c2ebb',2,-y-35,y,y+35,y);
+  polygon(gradient(62,37,'#975bba','#df85b4','#37264e','#171539'),-172,91,-162,76,-108,62,108,62,162,76,172,91,125,99,-125,99);
+  polygon('#100c26',-175,96,-151,86,151,86,175,96,159,116,86,122,-86,122,-159,116);
+  polygon(gradient(112,43,'#533379','#101129','#121429'),-167,116,-79,122,79,122,167,116,157,139,132,149,-132,149,-157,139);
+  polygon('#050717',-150,140,-87,127,87,127,150,140,119,153,-119,153);
+  for(let side of [-1,1]) {
+    ctx.save();ctx.scale(side,1);
+    line(side===1?'#4ef7ff':'#f590fd',3,48,23,83,28,124,65,163,77,174,95,167,120,156,140);
+    polygon('#564399',119,64,165,78,172,91,148,84,55,79);
+    polygon('#0c0924',118,78,125,56,133,56,130,80);
+    line('#b58ab7',1.5,30,74,154,82,172,91);
+    line('#ff2258',8,23,97,145,93,156,95,146,106,70,108);
+    ctx.shadowBlur=13;ctx.shadowColor='#ff0044';
+    line('#ff295d',6,23,97,145,93,156,95,146,106,70,108);
+    line('#fff6e9',2.6,23,96,145,92,156,94,146,105,70,107);
+    ctx.shadowBlur=0;
+    for(let i=0;i<6;i++)line('#ff85a0',1,96+i*8,99,92+i*8,103);
+    line('#65b7ff',1.5,156,130,151,137,79,149);
+    for(let i=0;i<5;i++)polygon('#423066',34+i*9,135,36+i*9,135,44+i*9,153,39+i*9,153);
+    rect(95,135,41,9,'#8588bb');rect(97,137,37,5,'#06041c');
+    glow(108,101,102,28,'#ff154690');glow(126,98,92,4,'#ff909799');
+    ctx.restore();
+  }
+  polygon('#100f2e',-167,51,-155,47,155,47,167,51,164,58,143,57,138,54,-138,54,-143,57,-164,58);
+  line('#ddadff',1.6,-166,50,-153,47,153,47,166,50);
+  rect(-27,116,54,16,'#b2ccff');rect(-26,117,52,14,'#171432');
+  ctx.textAlign='center';ctx.font='bold 11px Consolas,monospace';ctx.fillStyle='#fff';ctx.fillText('FLV-01',0,128);
+  polygon('#ffecdf',-10,97,0,99,10,97,0,104);
+  const path=layer(W,H);
+  const road=gradient(Y,H-Y,'#ff84a7','#542958','#17204c','#101431','#090c20');
+  let sparks=Array.from({length:470},()=>[rng(),rng()*2-1,rng()]);
+  function frame(t) {
+    ctx=path.getContext('2d');
+    ctx.drawImage(sky,0,0); rect(0,Y,W,H-Y,road);
+    const sway=Math.sin(t*.96)*42+Math.sin(t*1.81)*24;
+    const center=y=>540+sway*(y/200)**1.25;
+    const pos=(x,y)=>center(y)+x*(y*2.69+4);
+    function ribbon(x,x2,a,b,c) {
+      polygon(c,pos(x,a),Y+a,pos(x2,a),Y+a,pos(x2,b),Y+b,pos(x,b),Y+b);
+    }
+    for(let s of [-1,1]){
+      ribbon(s*.95,s*4,0,208,'#172453');
+      ribbon(s*.96,s*1.08,0,208,s<0?'#f83f9a':'#16b6eb');
+      ribbon(s*.94,s*.95,0,208,'#fff3e8');
+      ribbon(s*.86,s*.875,0,208,'#7081ba');
+      ribbon(s*.31,s*.32,0,208,'#b799bf70');
+      glow(540+s*392,369,226,122,(s===1?'#16caff4f':'#fc10794f'));
+      for(let j=0;j<5;j++) {
+        const h=Y-4-j*4, w=540+s*573;
+        line('#101539',9,540,h+2,w,Y+105-j*24);
+        line(j%2?'#ccccff':s>0?'#23ecff':'#ff388a',j%2?1.4:3,540,h+3,w,Y+99-j*24);
+      }
+    }
+    // 1/z projection of lane stripes and light poles at fixed world intervals.
+    for (let i=26;i>=0;i--) {
+      let z=i+1-(t*2.55%1), y=101/z, m=101/(z+.38);
+      for(let s of [-1,1]){
+        ribbon(s*.3,s*.33,m,y,'#e5d9ff');
+        ribbon(s*.875,s*.93,m,y,'#f7ddfb');
+        if(y>180) continue;
+        const x=pos(s*1.04,y),h=y*1.97, col=s<0?'#ff509e':'#4cedff';
+        line('#0c1735',Math.max(1,y*.072),x,Y+y*.62,x,Y+y*.62-h,x-s*y*.37,Y+y*.62-h-y*.12);
+        line(col,Math.max(1,y*.014),x-s*y*.02,Y+y*.56,x-s*y*.02,Y+y*.65-h);
+        line('#fff4fc',Math.max(1,y*.044),x,Y+y*.63-h,x-s*y*.36,Y+y*.5-h);
+        glow(x-s*y*.25,Y+y*.56-h,y*.54,y*.35,col+'e8');
+      }
+    }
+    for(const [f,x,r] of sparks){
+      const y=13/((f-t*.20%1+1)%1+.055);
+      line(r>.5?'#bbacfd30':'#ff95b327',0.8,pos(x,y),Y+y,pos(x,y+y*r*.25),Y+y+y*r*.25);
+    }
+    let carX=540+sway*.6+Math.sin(t*2.02)*51;
+    for(let s of [-1,1])glow(carX+83*s,399,60,69,'#ff1c624f');
+    ctx.save();ctx.translate(carX,251+Math.sin(t*17)*.86);
+    ctx.rotate(.009*Math.cos(t*1.38));ctx.scale(.86,.86);
+    ctx.drawImage(car,-220,0);ctx.restore();
+    rect(0,372,W,68,gradient(372,68,'#03081700','#02081994'));
+  }
+  let prior=-1;
+  return (canvas,ms)=>{
+    let pts=Math.floor(ms/40)*40;
+    if (canvas._at===pts) return;
+    if(prior!==pts){frame(pts/1000);prior=pts;}
+    canvas.getContext('2d').drawImage(path,0,0,canvas.width,canvas.height);
+    canvas._at=pts;
+  };
+})();
+</script><script>'use strict';
+const $=id=>document.getElementById(id), {DT,DURATION,CHANGE,presets}=FLV;
+const icons={
+  full:'M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4',
+  adjust:'M4 7h5m4 0h7M4 17h9m4 0h3M9 4v6m7 4v6',
+  focus:'M7 4H4v3m13-3h3v3M4 17v3h3m10 0h3v-3M8 12a4 4 0 1 1 8 0 4 4 0 1 1-8 0',
+  list:'M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1',
+  reset:'M3 10a9 9 0 1 1 2 8M3 4v6h6',
+  play:'M6 4L19 12 6 20Z', pause:'M7 5v14h3V5H7m7 0v14h3V5h-3',
+  down:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',x:'M5 5l14 14M19 5 5 19',
+};
+function icon(k){return '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="'+(['play','pause'].includes(k)?'currentColor':'none')+'" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[k]+'"/></svg>';}
+document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon));
+const arms=['ces','ses'], names=Object.keys(presets);
+let page='live', current='weak', config, data, ms=0, playing=false, factor=1, prev=0, focusAt=0;
+let batch, chosen='weak';
+const fmt=t=>(t/1000).toFixed(2);
+const signed=n=>(n>0?'+':'')+n.toFixed(1);
+const pct=n=>(n*100).toFixed(0)+'%';
+function tabs(el,fn) {
+  $(el).innerHTML=names.map(n=>'<button data-name="'+n+'">'+presets[n].label+'</button>').join('');
+  $(el).querySelectorAll('button').forEach(b=>b.onclick=()=>fn(b.dataset.name));
+}
+function mark(id,k){$(id).querySelectorAll('button').forEach(b=>{b.classList.toggle('on',b.dataset.name===k);b.setAttribute('aria-pressed',b.dataset.name===k);});}
+tabs('scenes',n=>{current=n;reload({...presets[n]});});
+tabs('trialbuttons',trial);
+$('screens').innerHTML=arms.map((a,i)=>'<article class="monitor panel '+a+'" id="'+a+'">'+
+  '<div class="row mhead"><span class="tag">'+a.toUpperCase()+'</span><strong>'+(i?'服务端执行':'客户端执行')+'</strong><span class="tier"></span></div>'+
+  '<div class="view"><canvas width="1080" height="440" aria-label="按播放进度绘制的赛车画面"></canvas><div class="freeze"><span></span></div><div class="badge"></div><span class="hud pts"></span><span class="hud gop"></span></div>'+
+  '<div class="stats">'+['累计卡顿','可播缓冲','双流并发'].map(s=>'<div class="stat">'+s+'<div><b></b> <span class="unit">ms</span></div></div>').join('')+'</div>'+
+  '<div class="flow" title="最近 200 ms 内两路实际发送速率。蓝色为旧流，黄色为新流，余量为空闲带宽。"><span>旧流 <b></b> Mbps</span><i><em></em><em></em></i><span>新流 <b></b> Mbps</span></div></article>').join('');
+const monitors=arms.map(a=>{
+  const card=$(a), get=s=>card.querySelector(s);
+  return {card,canvas:get('canvas'),stats:card.querySelectorAll('.stat b'),speed:card.querySelectorAll('.flow b'),bars:card.querySelectorAll('em'),badge:get('.badge'),pts:get('.pts'),gop:get('.gop'),tier:get('.tier')};
+});
+function reload(c) {
+  play(false);data=FLV.pair(c);config=c;
+  mark('scenes',current);
+  let custom=Object.keys(c).some(k=>c[k]!==presets[current][k]);
+  $('brief').innerHTML=(custom?'自定义 &nbsp; ':'')+'带宽 <b>'+c.before+' → '+c.after+'</b> Mbps &nbsp; · &nbsp; RTT <b>'+c.rtt+'</b> ms &nbsp; · &nbsp; 回源 <b>'+c.fetch+'</b> ms';
+  let best=-1;
+  for(let i=c.request/DT;i<data.ces.out.length;i++) {
+    const a=data.ces.out[i],b=data.ses.out[i];
+    const score=(a.paused!==b.paused?100:0)+(a.changed!==b.changed?20:0)+(a.old>0 && a.next>0?3:0)+(a.waiting||b.waiting?10:0)+(a.changed!==b.changed && a.t-Math.min(data.ces.result.render??Infinity,data.ses.result.render??Infinity)>=350?4:0);
+    if(score>best){best=score;focusAt=a.t;}
+  }
+  if(best<10) focusAt=data.ces.events.find(e=>e.kind==='key')?.t??c.request;
+  else if(data.ces.out[focusAt/DT].paused!==data.ses.out[focusAt/DT].paused) {
+    let j=focusAt/DT;
+    while(j<data.ces.out.length && data.ces.out[j].paused!==data.ses.out[j].paused && j<focusAt/DT+60) j++;
+    focusAt+=Math.floor((j-focusAt/DT)/2)*DT;
+  }
+  plot(); seek(0);
+}
+function seek(t) {
+  ms=Math.max(0,Math.min(DURATION,t));
+  const idx=Math.min(data.ces.out.length-1,Math.floor(ms/DT));
+  $('seek').value=ms;
+  $('time').textContent=fmt(ms);
+  $('cursor').style.left='calc(44px + (100% - 58px) * '+(ms/DURATION)+')';
+  const states=arms.map(a=>data[a].out[idx]);
+  states.forEach((s,i)=>{
+    const v=monitors[i],arm=data[arms[i]],end=ms===DURATION;
+    const pts=s.paused?Math.max(0,s.head-DT):s.head;
+    drawDrive(v.canvas,pts);
+    v.card.classList.toggle('frozen',s.paused);
+    if(s.paused)v.card.style.setProperty('--rot',(ms*.48%360)+'deg');
+    v.badge.textContent=s.paused?'缓冲中':end?'结束':s.changed?'新流播放':s.attempts?'切换中':'旧流播放';
+    v.pts.textContent='PTS  '+fmt(Math.floor(pts/40)*40)+' s';
+    v.gop.textContent='GOP  '+String(1+Math.floor(pts/config.gop)).padStart(2,'0');
+    v.tier.textContent=(s.changed?config.next:config.old).toFixed(1)+' Mbps';
+    [end?arm.result.all:s.stall,s.buffer,s.dual].forEach((n,j)=>v.stats[j].textContent=n.toLocaleString('en-US'));
+    let old=0,next=0,cap=0,n=0;
+    for(let j=Math.max(0,idx-19);j<=idx;j++){
+      const z=arm.out[j];old+=z.old;next+=z.next;cap+=z.rate;n++;
+    }
+    [old,next].forEach((m,j)=>{v.speed[j].textContent=(m/n).toFixed(1);v.bars[j].style.width=(m*100/cap)+'%';});
+  });
+  const [a,b]=states, c=config;
+  let msg='';
+  if(ms<CHANGE)msg='第 3.60 秒改变带宽，随后两组同时请求从 <b>'+c.old+' 切到 '+c.next+' Mbps</b>。';
+  else if(ms<c.request)msg='带宽已变为 <b>'+c.after+' Mbps</b>，客户端将在 '+fmt(c.request)+' 秒发出指令。';
+  else if(ms>=DURATION && (!a.changed||!b.changed))msg='观察窗结束，仍有切换未完成。详见事件记录。';
+  else if(a.changed && b.changed){
+    const diff=data.ces.result.stall-data.ses.result.stall;
+    msg=diff===0?'两组切换卡顿相同，CES 仍有 <b>'+a.dual+' ms</b> 双流并发。':
+      '本次从请求到新流首帧，<b>'+(diff>0?'SES':'CES')+' 少卡 '+Math.abs(diff)+' ms</b>。';
+  } else if(b.waiting) msg='边缘正在等待目标档位，已暂停发送下一个旧 GOP。';
+  else if(b.paused && !a.paused) msg=data.ses.events.some(e=>e.kind==='defer'&&e.t<=ms)?'边缘错过切换点，续发旧 GOP，SES 缓冲耗尽。':'SES 缓冲耗尽，CES 仍在播放。可查阅事件记录定位原因。';
+  else if(b.changed)msg='SES 已播新流。CES 仍需播完旧 GOP 并确认边界。';
+  else if(a.changed)msg='CES 已播新流。SES 仍在等待新帧进入播放队列。';
+  else if(c.fetch && ms<c.request+c.fetch+Math.ceil(c.rtt/20)*10)msg='新档位正在回源。CES 可重试，SES 可能错过当前切点。';
+  else if(a.dual>0)msg='CES 旧流和新流共享带宽，SES 在关键帧边界串行发送。';
+  else msg='已发出同一条切换指令，等待合适的 GOP 边界。';
+  if($('insight').innerHTML!==msg)$('insight').innerHTML=msg;
+}
+function play(on) {
+  if(on && ms===DURATION) seek(0);
+  playing=on;prev=performance.now();
+  $('play').innerHTML=icon(on?'pause':'play')+(on?'暂停演示':ms===DURATION?'重新播放':ms?'继续播放':'开始演示');
+}
+function loop(t){
+  if(playing){
+    const dt=Math.max(0,t-prev);prev=t;
+    if(dt>0) seek(ms+Math.min(dt,160)*factor);
+    if(ms>=DURATION) play(false);
+  }
+  requestAnimationFrame(loop);
+}
+function canvasFor(id) {
+  const c=$(id), w=c.clientWidth,h=c.clientHeight,d=Math.min(2,devicePixelRatio||1);
+  c.width=Math.round(w*d);c.height=Math.round(h*d);
+  const g=c.getContext('2d');g.scale(d,d);g.font='12px "Consolas",monospace';
+  return {g,w,h};
+}
+function plot(){
+  const {g,w,h}=canvasFor('plot');
+  const max=Math.max(600,Math.ceil(Math.max(...arms.flatMap(a=>data[a].out.map(x=>x.buffer)))/400)*400);
+  const x=t=>44+(w-58)*t/DURATION,y=n=>h-25-n/max*(h-38);
+  g.textAlign='right';g.fillStyle='#92a5bb';g.strokeStyle='#253343';
+  for (let z of [0,max/2,max]){
+    g.fillText(z,34,y(z)+4);g.beginPath();g.moveTo(44,y(z));g.lineTo(w-14,y(z));g.stroke();
+  }
+  g.textAlign='center';
+  for(let i=0;i<=14;i+=(w<500?4:2))g.fillText(i+'s',x(i*1000),h-5);
+  arms.forEach((a,i)=>{
+    const pts=data[a].out;
+    const col=i?'#45e9c5':'#ff876f';
+    g.fillStyle=col;
+    for(let j=0;j<pts.length;j++)if(pts[j].paused) g.fillRect(x(pts[j].t),h-24+4*i,Math.max(.6,(w-58)*DT/DURATION),3);
+    g.strokeStyle=col;g.lineWidth=1.85;g.lineJoin='round';
+    if(i)g.setLineDash([5,3]);
+    g.beginPath();
+    for(const z of pts)g.lineTo(x(z.t),y(z.buffer));
+    g.stroke();g.setLineDash([]);
+  });
+  let last=-100;
+  const sesAt=data.ses.result.render, cesAt=data.ces.result.render;
+  const close=sesAt!==null && cesAt!==null && Math.abs(x(sesAt)-x(cesAt))<67;
+  [[config.request,'发起切换','#dae3f1'],[sesAt,close?'两组首帧':'SES 首帧',close?'#dae3f1':'#45e9c5'],[cesAt,close?'两组首帧':'CES 首帧',close?'#dae3f1':'#ff876f']]
+    .filter(v=>v[0]!=null).sort((a,b)=>a[0]-b[0]).forEach(([t,s,col])=>{
+      const xx=x(t);
+      g.lineWidth=1;g.strokeStyle=col+'b0';g.setLineDash([3,3]);g.beginPath();g.moveTo(xx,15);g.lineTo(xx,h-25);g.stroke();g.setLineDash([]);
+      if(xx-last>67 && xx<w-29){g.fillStyle=col;g.fillText(s,xx,11);last=xx;}
+    });
+}
+function dialog(title,html){
+  play(false);$('drawerTitle').textContent=title;$('content').innerHTML=html;
+  $('drawer').showModal();$('drawer').scrollTop=0;
+}
+$('settings').onclick=()=>{
+  const sliders=[
+    ['after','变化后的带宽',1.6,18,.1,'Mbps'],['rtt','往返时延 RTT',20,300,10,'ms'],
+    ['loss','损耗比例',0,5,.1,'%'],['buffer','初始可播缓冲',240,1200,40,'ms'],
+    ['fetch','目标档位回源耗时',0,2400,50,'ms'],['share','CES 并发时旧流优先份额',20,80,5,'%'],
+    ['gop','GOP 时长',400,2000,200,'ms'],['request','发出切换指令的时刻',3700,5200,10,'ms']
+  ];
+  dialog('调整单次演示','<p class="note">两组的链路参数保持一致。并发时按给定份额分配带宽，空闲份额可由另一条流使用。</p><form>'+
+    sliders.map(([k,label,min,max,step,u])=>'<label><div class="row">'+label+'<output>'+config[k]+' '+u+'</output></div><input type="range" name="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+config[k]+'"></label>').join('')+
+    '<div class="row"><button type="button" id="defaults">恢复预设</button><button class="primary" type="submit">应用并重算</button></div></form>');
+  const form=$('content').querySelector('form');
+  for(const [k,,,,,u] of sliders)form.elements[k].oninput=e=>e.target.closest('label').querySelector('output').textContent=e.target.value+' '+u;
+  $('defaults').onclick=()=>{$('drawer').close();reload({...presets[current]});};
+  form.onsubmit=e=>{e.preventDefault();$('drawer').close();reload({...config,...Object.fromEntries(sliders.map(([k])=>[k,+form.elements[k].value]))});};
+};
+$('events').onclick=()=>{
+  const logs=arms.flatMap(a=>data[a].events.map(e=>({...e,a}))).sort((a,b)=>a.t-b.t);
+  dialog('切换事件记录','<p class="note">点击事件定位到该时刻。图表底部两条短带表示各自的卡顿区间。发送速率为最近 200 ms 均值。</p><br><div class="row"><button id="trace"><i>'+icon('down')+'</i>导出逐步数据</button><span class="muted">时间步长 10 ms</span></div><br>'+
+    logs.map(e=>'<button class="log" data-t="'+e.t+'"><span class="logtime">'+fmt(e.t)+'s</span><b class="'+(e.a==='ces'?'red':'mint')+'">'+e.a.toUpperCase()+'</b>'+e.label+'</button>').join(''));
+  $('content').querySelectorAll('.log').forEach(b=>b.onclick=()=>{$('drawer').close();seek(+b.dataset.t);play(false);});
+  $('trace').onclick=()=>{
+    const keys=['t','head','buffer','stall','paused','dual','rate','old','next','changed','attempts','cut'];
+    const text=['mode,'+keys.join(','),...arms.flatMap(a=>data[a].out.map(s=>a+','+keys.map(k=>s[k]).join(',')))].join('\r\n');
+    save('STM01_trace.csv',text);
+  };
+};
+function save(name,text) {
+  const link=document.createElement('a'), url=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/csv;charset=utf-8'}));
+  link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+$('close').onclick=()=>$('drawer').close();
+$('drawer').onclick=e=>{if(e.clientX<$('drawer').getBoundingClientRect().left)$('drawer').close();};
+$('play').onclick=()=>play(!playing);
+$('replay').onclick=()=>{seek(0);play(false);};
+$('moment').onclick=()=>{seek(focusAt);play(false);};
+$('speed').onclick=()=>{factor=({1:2,2:0.25,0.25:0.5,0.5:1})[factor];$('speed').textContent=factor+'×';};
+$('seek').oninput=e=>{seek(+e.target.value);play(false);};
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{$('full').title='请使用浏览器全屏快捷键 F11';}};
+document.addEventListener('keydown',e=>{
+  if($('drawer').open||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.code==='KeyF')$('full').click();
+  if(page!=='live')return;
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat)play(!playing);}
+  if(e.code==='KeyR')$('replay').click();
+  if(['ArrowRight','ArrowLeft'].includes(e.key)){
+    e.preventDefault();seek(ms+(e.key==='ArrowRight'?1:-1)*(e.shiftKey?10:100));play(false);
+  }
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false);});
+function buildBatch() {
+  if(batch)return;
+  batch={};$('rows').innerHTML=names.map(k=>{
+    const rows=batch[k]=FLV.run(k), r=FLV.summary(rows,'stall');
+    return '<tr><td>'+presets[k].label+'</td><td>'+r.ces.toFixed(1)+'</td><td>'+r.ses.toFixed(1)+'</td><td class="'+(r.delta>0?'mint':'')+'">'+signed(r.delta)+'</td><td>['+r.lo.toFixed(1)+', '+r.hi.toFixed(1)+']</td><td>'+r.n+' / 100</td></tr>';
+  }).join('');
+}
+function trial(k) {
+  chosen=k;mark('trialbuttons',k);
+  const rows=batch[k];
+  $('trialName').textContent=presets[k].label+' · 每对卡顿差';
+  const entries=[['attemptStall','末次请求卡顿 / ms'],['first','首次请求即完成'],['smooth','平滑切换比例'],['overlap','双流并发 / ms'],['waste','额外丢弃 / kB'],['latency','切换耗时 / ms']];
+  $('more').innerHTML=entries.map(([key,n])=>{
+    let r=FLV.summary(rows,key), f=['first','smooth'].includes(key)?pct:v=>v.toFixed(1);
+    return '<tr><td>'+n+'</td><td>'+f(r.ces)+'</td><td>'+f(r.ses)+'</td></tr>';
+  }).join('');
+  const deltas=rows.filter(p=>p.ces.success&&p.ses.success).map(p=>p.ces.stall-p.ses.stall).sort((a,b)=>a-b);
+  const {g,w,h}=canvasFor('dist');
+  const top=Math.max(500,Math.ceil(Math.max(...deltas)/500)*500),low=Math.min(-500,Math.floor(Math.min(...deltas)/500)*500);
+  const y=v=>h-22-(h-42)*(v-low)/(top-low);
+  g.fillStyle='#94a6bf';g.textAlign='right';
+  for(const n of [low,0,top]){g.fillText(n,44,y(n)+3);g.fillRect(52,y(n),w-52,1);}
+  deltas.forEach((d,i)=>{
+    const x=52+(w-56)*i/deltas.length;g.fillStyle=d>0?'#45e9c5':d<0?'#ff876f':'#90a5c4';
+    g.fillRect(x,Math.min(y(0),y(d)),Math.max(1,(w-56)/deltas.length-1),Math.max(2,Math.abs(y(d)-y(0))));
+  });
+  g.textAlign='left';g.fillStyle='#adc0d5';g.fillText('ms',15,11);g.fillText('按 CES − SES 从小到大排列',52,h-2);
+  $('distinfo').innerHTML='<span class="mint">SES 少卡 '+deltas.filter(n=>n>0).length+' 对</span>　持平 '+deltas.filter(n=>n===0).length+' 对　<span class="red">CES 少卡 '+deltas.filter(n=>n<0).length+' 对</span>';
+}
+$('csv').onclick=()=>save('STM01_400_pairs.csv',FLV.csv(names.flatMap(n=>batch[n])));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  play(false);page=b.dataset.page;
+  document.querySelectorAll('main > section').forEach(s=>s.hidden=s.id!==page);
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  if(page==='data'){buildBatch();trial(chosen);}
+  if(page==='live')plot();
+});
+window.addEventListener('resize',()=>{if(page==='live')plot();if(page==='data'&&batch)trial(chosen);});
+reload({...presets.weak});requestAnimationFrame(loop);
+</script>
+</body></html>

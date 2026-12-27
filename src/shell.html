@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTTP-FLV 切流实验室 · STM_01</title>
+<style>/*STYLE*/</style></head>
+<body>
+<header><div class="wrap bar">
+  <div class="logo"><svg viewBox="0 0 40 40" width="36" fill="none"><path d="M4 13H14L23 27H35M4 27H14L23 13H35" stroke="#40e6c4" stroke-width="3.6"/><path d="M28 6L36 13L28 20M28 20L36 27L28 34" stroke="#40e6c4" stroke-width="3.4"/></svg><div>HTTP-FLV <span>切流实验室</span></div></div>
+  <nav><button data-page="live" class="on">双屏演示</button><button data-page="data">批量实验</button><button data-page="guide">论文对照</button></nav>
+  <div class="right"><span class="stamp">STM_01 &nbsp; / &nbsp; 帧级仿真</span><button class="square" id="full" aria-label="切换全屏" title="全屏 · F"><i data-icon="full"></i></button></div>
+</div></header>
+<main class="wrap">
+<section id="live">
+  <div class="row choices">
+    <div class="segments" id="scenes"></div>
+    <div class="row config"><span id="brief"></span><button id="settings"><i data-icon="adjust"></i>参数</button></div>
+  </div>
+  <div id="screens" class="pair"></div>
+  <div class="panel timeline">
+    <div class="row timehead"><div class="row"><b>可播缓冲</b><span class="muted unit">ms</span><span class="key red">CES</span><span class="key mint">SES</span></div>
+      <div class="row toolgroup"><button id="moment" class="text"><i data-icon="focus"></i>关键时刻</button><button id="events" class="text"><i data-icon="list"></i>事件记录</button></div>
+    </div>
+    <div id="graph"><canvas id="plot" aria-label="两组可播缓冲随实验时间的变化"></canvas>
+      <input type="range" id="seek" min="0" max="14000" step="10" value="0" aria-label="拖动查看任一时刻"><div id="cursor"></div>
+    </div>
+    <div class="row controls">
+      <div class="row playgroup"><button id="play" class="primary"></button>
+      <button id="replay" class="square" title="复位 · R" aria-label="复位"><i data-icon="reset"></i></button>
+      <button id="speed" title="调整速度">1×</button><div class="clock"><span id="time"></span> <span class="muted">/ 14.00 s</span></div></div>
+      <span id="insight"></span>
+    </div>
+  </div>
+  <footer><span>离线帧级仿真 · 两组共用同一条链路轨迹和切换指令 · 赛车画面由播放时间驱动</span><span class="keys"><kbd>Space</kbd> 播放 / 暂停 &nbsp; <kbd>←</kbd> <kbd>→</kbd> 步进 &nbsp; <kbd>F</kbd> 全屏</span></footer>
+</section>
+<section id="data" hidden>
+  <div class="row subhead"><div><div class="kicker">PAIRED TRIALS &nbsp; / &nbsp; 04 × 100</div><h1>同一条链路，换谁执行切流？</h1></div>
+    <button id="csv" class="primary"><i data-icon="down"></i>导出 400 对数据</button></div>
+  <div class="panel datatop">
+    <div class="tablebox"><table><thead><tr><th>合成场景</th><th class="red">CES 卡顿</th><th class="mint">SES 卡顿</th><th>均差 CES − SES</th><th>95% 区间</th><th>有效配对</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p class="note">单位为 ms。主指标从首次切换请求计至新流首帧呈现，包含重试，仅对双方完成切换的样本求均值。区间由 1,000 次配对自助抽样估算，仅反映合成样本的波动。</p>
+  </div>
+  <div class="panel lower">
+    <div class="row"><h2 id="trialName"></h2><div id="trialbuttons" class="segments"></div></div>
+    <div class="analysis">
+      <div><canvas id="dist" aria-label="每对试验的切换卡顿差"></canvas><p class="note" id="distinfo"></p></div>
+      <div class="tablebox"><table><thead><tr><th>均值或比例</th><th class="red">CES</th><th class="mint">SES</th></tr></thead><tbody id="more"></tbody></table></div>
+    </div>
+    <p class="note">批量参数独立于演示。弱网和回源组共用 2–5 Mbps、50–200 ms RTT、0.5%–5% 损耗参数，后者增加 1,100 ms 回源。充足带宽和升档组使用 11–17 Mbps、10–40 ms RTT、0%–0.18% 损耗参数。单次回源演示另选 6 Mbps，展示等候的代价。</p>
+  </div>
+</section>
+<section id="guide" hidden>
+  <div class="subhead"><div class="kicker">PAPER &nbsp; / &nbsp; §4 · §6.1 · §7.1</div><h1>客户端决定切到哪一档，谁决定从哪一帧开始？</h1></div>
+  <div class="pair guide">
+    <article class="panel"><strong class="red">CES &nbsp; 客户端执行</strong><div class="diagram"><span>旧流</span><div class="lane"><em style="width:80%"></em></div><span>新流</span><div class="lane"><em style="margin-left:42%;width:58%"></em></div></div>
+    <p>客户端按最近收到的完整帧 PTS + 1 ms 发起请求。旧流继续下发，直到收齐旧流下一关键帧和新流首个关键帧、播完目标 GOP，才切换并重置旧流。</p><p>边缘改动少，切换期间两路可能争用同一条接入链路。新帧未及时到达时，客户端会撤销并重试。</p></article>
+    <article class="panel"><strong class="mint">SES &nbsp; 服务端执行</strong><div class="diagram"><span>旧流</span><div class="lane"><em style="width:56%"></em></div><span>新流</span><div class="lane"><em style="margin-left:56%;width:44%"></em></div></div>
+    <p>客户端携带会话标识。边缘在发送旧关键帧前检查新档缓存，首次可限时等待。若有同 PTS 关键帧，就在原媒体流上拼接，避免两路并发。</p><p>若目标帧已过期，可向前跳到较新的缓存关键帧。若暂时不满足条件，续发旧 GOP。边缘需维护会话并理解媒体时间戳。</p></article>
+  </div>
+  <div class="panel paper"><h2>论文线上 A/B 结果</h2>
+    <div class="figures"><div><b>−13.3%</b>降档单次切换卡顿时长</div><div><b>+35.5%</b>降档平滑切换比例</div><div><b>−28.7%</b>弱网会话视频卡顿率</div></div>
+    <p>三个数字均为作者报告的 SES 相对 CES 的变化，分别来自图 7 和图 6。平滑的判据是新旧相邻展示帧的 PTS 差小于 100 ms。图 9 的 4.7% 属于启用 ABR 与关闭 ABR 的另一组对照。</p>
+    <h2>这套模型能验证什么？</h2><p>把切换决策固定下来，改变执行方，观察带宽竞争、缓存等待和播放停顿。每 10 ms 分配下行预算，按 25 fps 生成对齐的 GOP。损耗只折减有效吞吐，单向时延按 RTT 的一半向上取整至时间步。未实现真实 FLV 封装、QUIC 拥塞控制、CCTK 或 CDN 部署。场景和批量结果均来自本地模型，无法推算线上改善幅度。</p>
+    <p class="note">Le Zhang et al. &nbsp; <i>Adaptive Bitrate Live Streaming over HTTP-FLV: A Practical System Perspective.</i> &nbsp; SIGCOMM 2026, pp. 730–742. &nbsp; DOI 10.1145/3789240.3829169</p>
+  </div>
+</section>
+</main>
+<dialog id="drawer"><div class="row drawerhead"><h2 id="drawerTitle"></h2><button class="square" id="close" aria-label="关闭"><i data-icon="x"></i></button></div><div id="content"></div></dialog>
+<script>/*MODEL*/</script><script>/*DRIVE*/</script><script>/*APP*/</script>
+</body></html>
