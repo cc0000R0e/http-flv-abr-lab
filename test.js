@@ -76,3 +76,41 @@ const fallback=m.pair({...base,cacheWindow:400});
 assert(fallback.ses.result.gap>=100);
 assert.equal(fallback.ses.result.smooth,0);
 console.log('PASS: GOP payload, 400 paired runs, reproducibility, common trace, link budget, playback, rebuffering, concurrency, retry, fallback, censoring and edge cases.');
+
+// v2: changes on one side must leave the control arm identical.
+for (const name of Object.keys(m.presets)) {
+  const baseRows=m.run(name);
+  for (const study of m.studies) {
+    const rows=m.run(name,100,study.params);
+    rows.forEach(({c,ces,ses},i)=>{
+      assert.equal(c.seed,baseRows[i].c.seed);
+      if(c.queueKB==null) assert.deepEqual(ses,baseRows[i].ses);
+      else {
+        assert.deepEqual(ces,baseRows[i].ces);
+        if(ses.success){
+          assert(ses.firstSend>=ses.spliceAt && ses.render>ses.firstSend);
+          assert(ses.queueAtCutKB<=ses.peakKB+1e-6);
+          if(c.queueKB>0)assert(ses.queueAtCutKB<c.queueKB);
+        }
+      }
+      verify(c);
+    });
+  }
+}
+const weakRows=m.run('weak'), coldRows=m.run('cold');
+const delayed=m.pair(coldRows[73].c).ces;
+for(const [kind,t] of [['abort',5330],['inflight',5370],['cancelAck',5380]])
+  assert(delayed.events.some(e=>e.kind===kind&&e.t===t));
+assert(delayed.out[537].next>0 && delayed.out[538].next===0);
+for(const i of [11,26,27,94]){
+  const c=weakRows[i].c, a=m.pair(c).ces;
+  assert(a.events.some(e=>e.kind==='abort' && e.t===c.request));
+  assert(a.events.some(e=>e.kind==='cancelAck' && e.t===c.request+a.result.effectiveRTT/2));
+  assert(a.result.success && !a.result.first);
+}
+assert.deepEqual([weakRows[32].ces.stall,weakRows[32].ses.stall],[0,170]);
+for(const queueKB of [null,0,32,128,512]){
+  for(const lag of [0,500,1000])for(const cacheWindow of [400,2400])
+    verify({...base,queueKB,lag,cacheWindow,policy:'key',fetch:1100});
+}
+console.log('PASS: 2800 paired policy runs, in-flight cancel #1073, immediate cancels, replay #1032 and queue gates.');
