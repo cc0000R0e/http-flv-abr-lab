@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP-FLV · 本机实测</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/lab.css"></head>
+<body><main>
+<header class="row"><div><small>STM_01　/　HTTP-FLV　/　6 → 1.6 Mbps</small><h1>本机切流实测</h1></div>
+<a href="/report" target="_blank" rel="noopener">查看实验图表 ↗</a></header>
+<section class="controls"><div>
+<select id="profile" aria-label="链路条件"><option value="weak">弱网降档 · 12 → 2.6 Mbps</option><option value="control">充足带宽 · 12 Mbps 恒定</option></select>
+<button id="start" disabled>开始实测</button><button id="download" disabled>导出记录</button>
+</div><span id="status" role="status">请保持标签页在前台，单轮约 13 秒</span></section>
+<div id="players" class="pair"></div>
+<article class="plot"><div class="row"><h2>连续可播缓冲 <i>/ ms</i></h2><span><em>━ CES</em>　<strong>━ SES</strong></span></div>
+<canvas id="plot" aria-label="按墙钟时间绘制的缓冲曲线"></canvas>
+<p>圆点标记新档首帧绘制，底部短线标记卡顿。两侧各有独立的带宽预算，只有 CES 内的两路响应会竞争。预缓冲流量计入接收量。</p>
+</article>
+<details open><summary>播放事件 · 左侧 CES，右侧 SES</summary><div id="log" class="pair"></div></details>
+<footer>本机 HTTP/1.1 · H.264 / FLV · 25 fps · 无音频 · 应用层限速<br>
+3.60 s 切换链路条件，4.10 s 请求从 6 降至 1.6 Mbps。上下行各加 70 ms 延迟，恢复播放需 160 ms 可播帧。<br>
+切换卡顿只统计请求至新档首帧绘制间的缓冲停顿。切换耗时包含正常播放时间。接收量为两档 FLV 响应体之和，1 MB = 10⁶ 字节。</footer>
+</main><script src="/flv.js"></script><script src="/client.js"></script></body></html>
