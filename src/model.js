@@ -8,6 +8,7 @@
   const base = {
     before: 12, after: 2.6, rtt: 140, loss: 2, buffer: 480, fetch: 0,
     gop: 1000, request: 4100, old: 6, next: 1.6, share: 50,
+    policy:'share', queueKB:null, // SES only: null=direct, 0=unbounded, >0=key-frame gate
     cacheWindow: 2400, cacheWait: 180, dtsWait: 100, lag: 0, resume: 160, seed: 26,
   };
   const presets = {
@@ -42,10 +43,12 @@
   }
   function simulate(c,mode,trace,detail=true) {
     const ces=mode==='CES', G=c.gop, d=ceil(c.rtt/2,DT);
+    const queued=!ces && c.queueKB!=null;
+    let queue=0, peak=0, queueAtCut=null, gateMs=0, firstSend=null, spliceAt=null;
     const out=[], events=[], arrivals=[], controls=[], streams=[];
     const add=(t,kind,label)=>{ if(detail)events.push({t,kind,label}); };
     function stream(pts,rate) {
-      const s={pts,rate,from:pts,partial:0,received:pts,sent:0,dead:false};
+      const s={pts,rate,from:pts,partial:0,received:pts,admit:pts,sent:0,dead:false};
       streams.push(s);
       return s;
     }
@@ -56,6 +59,30 @@
     let cacheAt=Infinity, firstCheck=null, n=0, hold=false, session=false;
     let oldStop=Infinity, ignore=0, checkCount=0, latest='稳定播放';
     let cursor=0, ctrl=0, oldFirstKey=null;
+    // A CANCEL and its request cross the same uplink. A late CANCEL never
+    // changes a subsequent attempt, even if a shared cache fetch continues.
+    function cancel(t,msg) {
+      msg.cancelAt=t+d;
+      controls.push({cancel:msg.id,at:t+d});
+      if (fresh) {
+        fresh.stop=msg.cancelAt;
+        ignore+=fresh.sent;
+        fresh=null;
+      }
+    }
+    function admit(s,live) {
+      // During SES one FIFO holds old bytes, followed by new bytes. A gate is
+      // checked only before a key frame, never in the middle of its GOP.
+      while (s.admit<=live) {
+        if (s.admit%G===0) {
+          if (c.queueKB>0 && queue>=c.queueKB*8) { gateMs+=DT; break; }
+          if (session && s===old && s.admit!==oldFirstKey) break;
+        }
+        queue+=size(s.admit,s.rate,G);
+        s.admit+=FRAME;
+      }
+      peak=Math.max(peak,queue);
+    }
     const tell=(t,k,s)=>{ add(t,k,s); latest=s; };
     function request(t) {
       // Latest complete old frame has PTS old.received - FRAME.
@@ -70,7 +97,7 @@
       let used=0;
       while(s.pts<=live && budget-used>1e-8) {
         // Never cross into a new old GOP without rechecking the edge decision.
-        if (!ces && s===old && session && s.pts%G===0 && s.partial===0 && oldFirstKey!==s.pts) break;
+        if (!queued && !ces && s===old && session && s.pts%G===0 && s.partial===0 && oldFirstKey!==s.pts) break;
         const z=size(s.pts,s.rate,G);
         const q=Math.min(z-s.partial,budget-used);
         used+=q; s.partial+=q; s.sent+=q;
@@ -96,34 +123,52 @@
       }
       while(ctrl<controls.length && controls[ctrl].at<=t) {
         const msg=controls[ctrl++];
+        if(msg.cancel) {
+          if(edgeNew?.id===msg.cancel) edgeNew=null;
+          add(t,'cancelAck','边缘收到撤销指令 #'+msg.cancel);
+          continue;
+        }
         cacheAt=Math.min(cacheAt,t+c.fetch);
         if (!ces) session=true;
-        if (ces && plan && msg.id===plan.id) edgeNew=msg;
+        if (ces) edgeNew=msg;
         if (t<cacheAt) tell(t,'fetch','缓存未命中，等待回源');
       }
       if (t===cacheAt && c.fetch) tell(t,'cache','目标档位已到达边缘');
       if (ces && edgeNew && !fresh && t>=cacheAt) {
-        fresh=stream(Math.max(edgeNew.boundary,minKey),c.next);
+        const arriving=stream(Math.max(edgeNew.boundary,minKey),c.next);
+        if (edgeNew.cancelAt!=null) {
+          // The client has given up, but the edge has not yet heard about it.
+          arriving.stop=edgeNew.cancelAt;
+          add(t,'inflight','撤销在途，边缘仍发送已放弃的新流');
+        } else {
+          fresh=arriving;
+          tell(t,'parallel','并行拉流，等待两路关键帧');
+        }
         edgeNew=null;
-        tell(t,'parallel','并行拉流，等待两路关键帧');
       }
-      if (!ces && session && !fresh && old.pts%G===0 && old.partial===0 && oldFirstKey!==old.pts && old.pts<=live) {
+      if (queued && !fresh) admit(old,live);
+      const pending=queued?old.admit:old.pts;
+      const gated=queued && c.queueKB>0 && queue>=c.queueKB*8;
+      if (!ces && session && !fresh && pending%G===0 && (queued || old.partial===0)
+          && oldFirstKey!==pending && pending<=live && !gated) {
         // Algorithm 1: the two finite waits only apply at the first old key frame.
         if(firstCheck===null) firstCheck=t;
         const a=Math.max(firstCheck,Math.min(cacheAt,firstCheck+c.cacheWait));
-        const ready=t>=cacheAt && newLive>=old.pts;
+        const ready=t>=cacheAt && newLive>=pending;
         hold=n===0 && !ready && t<a+c.dtsWait;
         if (!hold) {
           checkCount++;
-          const match=ready && old.pts>=minKey;
-          const skip=t>=cacheAt && minKey>old.pts && minKey<=newLive;
+          const match=ready && pending>=minKey;
+          const skip=t>=cacheAt && minKey>pending && minKey<=newLive;
           if(match || skip) {
-            serverCut=old.pts;
-            fresh=stream(match?old.pts:minKey,c.next);
-            old.dead=true;
+            serverCut=pending;
+            fresh=stream(match?pending:minKey,c.next);
+            spliceAt=t;
+            queueAtCut=queue/8;
+            if(!queued) old.dead=true;
             tell(t,'splice',match?'边缘在同一 PTS 拼接新流':'旧帧已过期，向前跳到可用关键帧');
           } else {
-            oldFirstKey=old.pts;
+            oldFirstKey=pending;
             n++;
             tell(t,'defer','本次未对齐，续发一个旧 GOP');
           }
@@ -131,8 +176,8 @@
       }
       if (ces && !switched && plan && head>=plan.boundary-100 && !(fresh && fresh.received>fresh.from)) {
         // Defer a same-target retry until reception has advanced, avoiding a retry loop.
-        if(fresh) {fresh.stop=t+d; ignore+=fresh.sent; fresh=null;}
-        edgeNew=null; canceled++;
+        cancel(t,plan);
+        canceled++;
         retryAt=plan.boundary;
         plan=null;
         tell(t,'abort','新帧未到，撤销请求并续播旧流');
@@ -166,14 +211,36 @@
         ab+=b; ignore+=b;
       }
       const left=budget-ab;
-      if(!hold) o=send(old,left*(fresh?c.share/100:1),t,live);
-      j=send(fresh,left-o,t,newLive);
-      if(!hold) o+=send(old,left-o-j,t,live);
+      if(queued) {
+        if(fresh) admit(fresh,newLive);
+        else if(!hold && !gated) admit(old,live);
+        // Do not release new bytes ahead of already admitted old bytes.
+        o=send(old,left,t,old.admit-FRAME);
+        if(!o && fresh) j=send(fresh,left,t,fresh.admit-FRAME);
+        queue=Math.max(0,queue-o-j);
+      } else {
+        let share=fresh?c.share/100:1;
+        if(ces && fresh && c.policy==='key') {
+          // A media-aware scheduler, independent of who executes the switch.
+          if(fresh.pts===fresh.from) share=0;
+          else if(old.pts<=fresh.from) share=1;
+        }
+        if(!hold) o=send(old,left*share,t,live);
+        j=send(fresh,left-o,t,newLive);
+        if(!hold) o+=send(old,left-o-j,t,live);
+      }
+      if(j>0 && firstSend==null) {
+        firstSend=t;
+        if(queued) add(t,'dequeue','新流首次发送，拼接后等待 '+(t-spliceAt)+' ms');
+      }
       if (o>0.000001 && j+ab>0.000001) dual+=DT;
       total+=o+j+ab; sentOld+=o; sentNew+=j+ab;
       if (detail) out.push({t,head,buffer:playable,stall:stalls,paused,dual,
         rate,old:o/DT,next:(j+ab)/DT,used:total,changed:!!switched,latest,
-        waiting:hold,attempts:trials,cut:Number.isFinite(cut)?cut:null});
+        waiting:hold,attempts:trials,queueKB:queue/8,
+        oldEnd:old.pts,newStart:fresh?.from??null,newEnd:fresh?.pts??null,
+        switchStall:t<c.request?0:(switched?switched.stall:stalls-initialStalls),
+        cut:Number.isFinite(cut)?cut:null});
       if(paused) stalls+=DT; else head+=DT;
     }
     let discarded=ignore;
@@ -188,6 +255,9 @@
       latency:s?s.t-c.request:null,stall:s?s.stall:null,attemptStall:s?s.attemptStall:null,
       window:stalls-initialStalls,all:stalls,episodes:count,overlap:dual,waste:discarded/8,
       kb:total/8,oldKB:sentOld/8,nextKB:sentNew/8,checks:checkCount,
+      effectiveRTT:d*2,cut:s?.cut??null,start:s?.start??null,
+      queueAtCutKB:queueAtCut,peakKB:peak/8,gateMs,spliceAt,firstSend,
+      drainMs:spliceAt!=null && firstSend!=null?firstSend-spliceAt:null,
     };
     return {result,events,out};
   }
@@ -226,12 +296,19 @@
     return {n:d.length,ces,ses,delta:mean(d),lo:scores[24],hi:scores[974]};
   }
   function csv(rows) {
-    const cols=['scenario','seed','before','after','rtt','loss','buffer','request','fetch','share','gop','old','next','lag','cacheWindow','cacheWait','dtsWait','resume'];
+    const cols=['scenario','seed','before','after','rtt','loss','buffer','request','fetch','share','gop','old','next','lag','cacheWindow','cacheWait','dtsWait','resume','policy','queueKB'];
     const keys=Object.keys(rows[0].ces);
     return [cols.concat(keys.map(k=>'CES_'+k),keys.map(k=>'SES_'+k)).join(','),
       ...rows.map(x=>[x.c.label,...cols.slice(1).map(k=>x.c[k]),...keys.map(k=>x.ces[k]),...keys.map(k=>x.ses[k])].join(','))].join('\r\n');
   }
-  const api={DT,FRAME,DURATION,CHANGE,presets,network,size,pair,run,summary,csv};
+  const studies=[
+    {label:'固定均分',params:{share:50}},
+    {label:'旧流 80%',params:{share:80}},
+    {label:'关键帧优先',params:{policy:'key'}},
+    {label:'队列不限',params:{queueKB:0}},
+    ...[512,128,32].map(k=>({label:'门限 '+k+' kB',params:{queueKB:k}}))
+  ];
+  const api={studies,DT,FRAME,DURATION,CHANGE,presets,network,size,pair,run,summary,csv};
   if(typeof module==='object' && module.exports) module.exports=api;
   else root.FLV=api;
 })(globalThis);

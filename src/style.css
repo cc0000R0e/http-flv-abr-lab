@@ -133,3 +133,57 @@ dialog::backdrop{background:#030712ac;backdrop-filter:blur(3px)}
 @media(max-width:680px){
 .wrap{width:94%}.bar{flex-wrap:wrap;height:auto;gap:3px;padding-top:10px}.logo{font-size:17px}nav{order:3;width:100%;height:41px;justify-content:center;gap:30px}nav button{font-size:14px}.choices{gap:5px;margin:12px 0}.segments{gap:0;padding:3px}.segments button{padding:0 6px;font-size:12px}.config button{min-width:36px;padding:0 8px;font-size:0;gap:0}.pair{grid-template-columns:1fr}.mhead{padding:7px 11px}.stats{padding:8px 0}.stat{padding-left:12px}.stat div{margin-top:1px}.flow{padding:6px 10px}.flow i{display:flex}.timeline{margin-top:11px}.timehead{padding:6px 11px;flex-wrap:wrap;gap:1px}.timehead>.row{gap:5px}.timehead .key{margin-left:4px}.timehead .unit,.toolgroup i{display:none}.timehead .text{font-size:12px}.key:before{width:8px}#graph{margin:0 7px;height:105px}#play{min-width:87px;padding:0 10px}.clock{font-size:12px;margin-left:0}.playgroup{gap:5px}#speed{min-width:44px}.controls{padding:10px;gap:8px}#insight{font-size:13px}.subhead{margin:20px 0;align-items:flex-start;flex-direction:column}.lower,.paper,.datatop,article.panel{padding:17px 14px}.figures{grid-template-columns:1fr;gap:10px}.figures b{display:inline-block;width:110px;font-size:21px}.guide strong{font-size:17px}.badge{top:8px;left:10px;font-size:10px}.hud{font-size:10px}.freeze span{width:38px;height:38px}.freeze span:before{width:18px;height:18px}
 }
+
+/* v2 lab controls, media timeline, study tables */
+select{border:1px solid #304158;border-radius:7px;background:#152133;padding:6px 9px;cursor:pointer}
+select:focus-visible{outline:2px solid var(--mint)}
+.labbar{font-size:13px;color:#a6bdd5;margin:-4px 0 12px;flex-wrap:wrap;gap:7px}
+.labbar select{color:var(--text);margin-left:6px}
+.labbar label{white-space:nowrap}
+#seedInfo{font:12px var(--mono)}
+#example,.explain div+div{color:var(--mint)}
+.stats{grid-template-columns:repeat(4,1fr)}
+.stat{padding-left:clamp(8px,1.1vw,20px)}
+.stat b{font-size:clamp(16px,1.62vw,24px)}
+.media{padding:14px 20px;margin-top:15px}
+.media h2{font-size:15px}
+.legend,.explain{color:#bcc9dc;font-size:13px}
+.legend span:first-child{color:#adb8ff}
+.legend span:nth-child(2){color:#f5ce80}
+.legend span:nth-child(3),.explain div:first-child{color:var(--red)}
+#gops{width:100%;height:107px;display:block;margin:7px 0}
+.explain{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.media p{margin-top:6px;font-size:12px}
+#dist{cursor:crosshair}
+.replay{margin-top:17px;justify-content:flex-start;flex-wrap:wrap;font-size:13px;color:#b9cce0}
+#study .lower{margin-bottom:15px}
+#study .lower .row,.media .row,.bottom{flex-wrap:wrap}
+#study .tablebox{margin-top:12px}
+#study td{padding-block:8px}
+#study td:first-child{min-width:112px}
+.meter{min-width:120px;position:relative;padding:5px 8px;background:linear-gradient(90deg,#ff876f30 var(--v),#34445b38 var(--v));border-radius:3px}
+#queues .meter{background:linear-gradient(90deg,#45e9c52b var(--v),#34445b38 var(--v))}
+#study table button{min-height:31px;font:13px var(--mono);color:#c6e9f3}
+.bottom{margin-bottom:36px}
+#study .bottom p{margin:0}
+#studyScenes{max-width:100%;overflow:auto}
+@media(min-width:901px) and (max-height:850px){
+ .labbar{margin:-3px 0 7px}.labbar select{padding-block:3px}.labbar button{min-height:28px}
+ .view canvas{height:min(29vh,23vw);object-fit:cover}
+}
+@media(max-width:900px){
+ .labbar>.row{gap:8px}.labbar{gap:1px}.labbar select{font-size:12px}
+ .media{padding:12px}.legend,.explain,.media p{font-size:11px}
+ .stat b{font-size:16px}.labbar label{font-size:12px}
+ .labbar>.row:last-child{width:100%;justify-content:space-between}
+ #seedInfo{font-size:11px}
+ nav{gap:16px}
+}
+@media(max-width:680px){
+ .labbar>.row{flex-wrap:wrap}.labbar label{font-size:11px}.labbar select{padding-inline:4px;margin:0}
+ .media .row{gap:5px}.explain{gap:4px}.labbar{margin-bottom:5px}
+ .stat{padding-left:6px}.stat .unit{font-size:10px}
+ nav{gap:clamp(9px,4vw,22px)}nav button{font-size:13px}
+ .lower>.row,.segments{max-width:100%}.segments{overflow-x:auto}
+ .legend{line-height:1.8}.replay{gap:7px}
+}

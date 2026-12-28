@@ -1,21 +1,26 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>HTTP-FLV 切流实验室 · STM_01</title>
+<title>HTTP-FLV 切流实验室 2.0 · STM_01</title>
 <style>/*STYLE*/</style></head>
 <body>
 <header><div class="wrap bar">
   <div class="logo"><svg viewBox="0 0 40 40" width="36" fill="none"><path d="M4 13H14L23 27H35M4 27H14L23 13H35" stroke="#40e6c4" stroke-width="3.6"/><path d="M28 6L36 13L28 20M28 20L36 27L28 34" stroke="#40e6c4" stroke-width="3.4"/></svg><div>HTTP-FLV <span>切流实验室</span></div></div>
-  <nav><button data-page="live" class="on">双屏演示</button><button data-page="data">批量实验</button><button data-page="guide">论文对照</button></nav>
-  <div class="right"><span class="stamp">STM_01 &nbsp; / &nbsp; 帧级仿真</span><button class="square" id="full" aria-label="切换全屏" title="全屏 · F"><i data-icon="full"></i></button></div>
+  <nav><button data-page="live" class="on">双屏演示</button><button data-page="data">批量实验</button><button data-page="study">策略对照</button><button data-page="guide">论文对照</button></nav>
+  <div class="right"><span class="stamp">STM_01 &nbsp; / &nbsp; V2.0</span><button class="square" id="full" aria-label="切换全屏" title="全屏 · F"><i data-icon="full"></i></button></div>
 </div></header>
 <main class="wrap">
 <section id="live">
   <div class="row choices">
     <div class="segments" id="scenes"></div>
-    <div class="row config"><span id="brief"></span><button id="settings"><i data-icon="adjust"></i>参数</button></div>
+    <div class="row config"><span id="brief"></span><button aria-label="参数" id="settings"><i data-icon="adjust"></i>参数</button></div>
   </div>
-  <div id="screens" class="pair"></div>
+  <div class="labbar row">
+      <div class="row"><label>CES 调度 <select id="policy"><option value="50">均分</option><option value="80">旧流 80%</option><option value="key">关键帧优先</option></select></label>
+      <label>SES 队列 <select id="qtype"><option value="off">直接发送</option><option value="0">不限</option><option value="512">512 kB</option><option value="128">128 kB</option><option value="32">32 kB</option></select></label></div>
+      <div class="row"><span id="seedInfo"></span><button id="example" class="text">回放反例 #1032</button></div>
+  </div>
+  <div id="screens"  class="pair"></div>
   <div class="panel timeline">
     <div class="row timehead"><div class="row"><b>可播缓冲</b><span class="muted unit">ms</span><span class="key red">CES</span><span class="key mint">SES</span></div>
       <div class="row toolgroup"><button id="moment" class="text"><i data-icon="focus"></i>关键时刻</button><button id="events" class="text"><i data-icon="list"></i>事件记录</button></div>
@@ -29,6 +34,12 @@
       <button id="speed" title="调整速度">1×</button><div class="clock"><span id="time"></span> <span class="muted">/ 14.00 s</span></div></div>
       <span id="insight"></span>
     </div>
+  </div>
+  <div class="panel media">
+    <div class="row"><h2>GOP 接续</h2><div class="legend">媒体时间 PTS　<span>旧流</span>　<span>新流</span>　<span>重叠</span>　│ 关键帧　◆ 播放位置</div></div>
+    <canvas id="gops" aria-label="按媒体时间显示新旧流已发送的完整帧、重叠和播放位置"></canvas>
+    <div class="explain"><div id="cesStatus"></div><div id="sesStatus"></div></div>
+    <p class="note">上方曲线按实验时钟推进。此处按媒体时间对齐，显示旧流及当前新流已发完的帧。重叠指相同 PTS 的内容，与同时发包的时长不同。</p>
   </div>
   <footer><span>离线帧级仿真 · 两组共用同一条链路轨迹和切换指令 · 赛车画面由播放时间驱动</span><span class="keys"><kbd>Space</kbd> 播放 / 暂停 &nbsp; <kbd>←</kbd> <kbd>→</kbd> 步进 &nbsp; <kbd>F</kbd> 全屏</span></footer>
 </section>
@@ -45,10 +56,25 @@
       <div><canvas id="dist" aria-label="每对试验的切换卡顿差"></canvas><p class="note" id="distinfo"></p></div>
       <div class="tablebox"><table><thead><tr><th>均值或比例</th><th class="red">CES</th><th class="mint">SES</th></tr></thead><tbody id="more"></tbody></table></div>
     </div>
+    <div class="replay row"><span>点击柱子回放原始样本，或选择种子</span><select id="sampleId" aria-label="样本种子"></select><button id="loadPair">载入双屏</button></div>
     <p class="note">批量参数独立于演示。弱网和回源组共用 2–5 Mbps、50–200 ms RTT、0.5%–5% 损耗参数，后者增加 1,100 ms 回源。充足带宽和升档组使用 11–17 Mbps、10–40 ms RTT、0%–0.18% 损耗参数。单次回源演示另选 6 Mbps，展示等候的代价。</p>
   </div>
 </section>
-<section id="guide" hidden>
+<section id="study" hidden>
+  <div class="subhead row"><div><div class="kicker">STM_01　/　扩展实验</div><h1>调度与发送队列如何影响卡顿？</h1></div>
+    <div class="segments" id="studyScenes"></div></div>
+  <div class="panel lower">
+    <div class="row"><h2>CES · 改变新旧流的发送顺序</h2><span id="baseline" class="mint"></span></div>
+    <div id="strategies" class="tablebox"></div>
+    <p class="note">固定 SES 直接发送。关键帧优先策略先发新流首个关键帧，再优先补齐旧流边界关键帧，之后恢复均分。该实验需要发送端理解媒体帧，是小组的扩展对照。</p>
+  </div>
+  <div class="panel lower">
+    <h2>SES · 限制关键帧入队前的积压</h2><div id="queues" class="tablebox"></div>
+    <p class="note">固定 CES 均分。四行均使用先入先出队列，门限仅在写入关键帧前检查，队列峰值可以超过门限。等待从边缘拼接算到新流首次获得下行预算。只模拟未发送字节排队，没有实现 QUIC 协议栈。</p>
+  </div>
+  <div class="row bottom"><p class="note">同场景各行复用 100 对轨迹。卡顿统计从首次请求到 14 秒观察结束，包含未完成的样本。点击回放可对比同一种子。</p><button id="exportStudy">导出当前场景 700 行</button></div>
+</section>
+<section id="guide"  hidden>
   <div class="subhead"><div class="kicker">PAPER &nbsp; / &nbsp; §4 · §6.1 · §7.1</div><h1>客户端决定切到哪一档，谁决定从哪一帧开始？</h1></div>
   <div class="pair guide">
     <article class="panel"><strong class="red">CES &nbsp; 客户端执行</strong><div class="diagram"><span>旧流</span><div class="lane"><em style="width:80%"></em></div><span>新流</span><div class="lane"><em style="margin-left:42%;width:58%"></em></div></div>
@@ -60,6 +86,7 @@
     <div class="figures"><div><b>−13.3%</b>降档单次切换卡顿时长</div><div><b>+35.5%</b>降档平滑切换比例</div><div><b>−28.7%</b>弱网会话视频卡顿率</div></div>
     <p>三个数字均为作者报告的 SES 相对 CES 的变化，分别来自图 7 和图 6。平滑的判据是新旧相邻展示帧的 PTS 差小于 100 ms。图 9 的 4.7% 属于启用 ABR 与关闭 ABR 的另一组对照。</p>
     <h2>这套模型能验证什么？</h2><p>把切换决策固定下来，改变执行方，观察带宽竞争、缓存等待和播放停顿。每 10 ms 分配下行预算，按 25 fps 生成对齐的 GOP。损耗只折减有效吞吐，单向时延按 RTT 的一半向上取整至时间步。未实现真实 FLV 封装、QUIC 拥塞控制、CCTK 或 CDN 部署。场景和批量结果均来自本地模型，无法推算线上改善幅度。</p>
+    <h2>2.0 版新增实验</h2><p>先看弱网降档，再回放 #1032，比较两边切点的媒体时间。策略对照页分别改变 CES 发包优先级和 SES 入队门限。双屏参数还可调节新档进度、缓存长度与两段等待上限。全部结果使用合成轨迹，关键帧位置对齐，不能据此估算线上改善幅度。</p>
     <p class="note">Le Zhang et al. &nbsp; <i>Adaptive Bitrate Live Streaming over HTTP-FLV: A Practical System Perspective.</i> &nbsp; SIGCOMM 2026, pp. 730–742. &nbsp; DOI 10.1145/3789240.3829169</p>
   </div>
 </section>
