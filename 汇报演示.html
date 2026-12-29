@@ -217,6 +217,18 @@ p{margin:0;color:var(--sub);font-size:clamp(14.5px,1.14vw,16.5px);line-height:1.
   color:#cad8eb;
   max-width:860px;
 }
+.members{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:8px 26px;
+  color:var(--text);
+  font-size:clamp(18px,1.55vw,23px);
+  font-weight:600;
+  letter-spacing:2px;
+}
+.members span{color:var(--mint);font-size:.75em}
 .meta-row{
   display:flex;
   flex-wrap:wrap;
@@ -691,8 +703,9 @@ dialog::backdrop{background:#030712b8;backdrop-filter:blur(4px)}
             <path d="M28 6L36 13L28 20M28 20L36 27L28 34" stroke="#45e9c5" stroke-width="3.4"/>
           </svg>
         </div>
-        <div class="kicker" style="margin-bottom:0">计算机网络课程汇报 &nbsp; / &nbsp; STM_01</div>
+        <div class="kicker" style="margin-bottom:0">计算机通信与网络课程汇报 &nbsp; / &nbsp; STM_01</div>
         <h1 class="hero-title">HTTP-FLV 弱网直播切换清晰度的实验与对比</h1>
+        <div class="members"><span>小组成员</span>黄国栋　 汪子扬　 王畅</div>
         <p class="hero-sub">基于 SIGCOMM 2026 直播切流论文复现客户端切换与服务器切换两种方案，依次通过论文原理讲解、双屏交互动画演示与实验室实测数据展示弱网卡顿的成因与优化效果。</p>
         <div class="meta-row">
           <span class="pill"><b>01</b> 论文背景与方案对比</span>
@@ -1307,7 +1320,7 @@ dialog::backdrop{background:#030712b8;backdrop-filter:blur(4px)}
       <div class="grid-3">
         <div class="panel pad">
           <span class="tag mint" style="margin-bottom:12px">结论 01 · 弱网优先服务器切换</span>
-          <p>网速变慢时服务器只传一路视频，避免了新旧两路视频分摊带宽，本机 5 轮真实播放平均少卡 1.75 秒，400 组模拟结果也完全一致。</p>
+          <p>弱网下降档时，服务器顺序发送新旧视频，避免两路争用带宽。本机 5 轮实测平均少卡 1.75 秒。100 组弱网降档仿真中，服务器在 89 组里卡顿更少。</p>
         </div>
         <div class="panel pad">
           <span class="tag indigo" style="margin-bottom:12px">结论 02 · 网速充足时两边一样</span>
