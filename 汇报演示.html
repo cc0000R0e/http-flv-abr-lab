@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTTP-FLV 切流汇报演示 · STM_01</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  color-scheme:dark;
+  --bg:#070b12;
+  --panel:#101722;
+  --panel-2:#141e2c;
+  --edge:#222e3f;
+  --edge-2:#304158;
+  --text:#f1f5ff;
+  --sub:#c7d4e6;
+  --muted:#9caec2;
+  --mint:#45e9c5;
+  --red:#ff876f;
+  --indigo:#929fff;
+  --amber:#f5c869;
+  --mono:"Cascadia Mono","Consolas","JetBrains Mono",monospace;
+  --sans:"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;
+}
+html,body{
+  margin:0;
+  height:100%;
+  overflow:hidden;
+  color:var(--text);
+  background:radial-gradient(ellipse at 54% -18%,#12233499,transparent 68%),var(--bg);
+  font:15px/1.6 var(--sans);
+}
+button,input{font:inherit;color:inherit}
+button{
+  border:1px solid #303d4e;
+  border-radius:8px;
+  background:#172130;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:550;
+  gap:7px;
+  min-height:34px;
+  padding:0 13px;
+  transition:background .16s,color .16s,border-color .16s;
+  white-space:nowrap;
+}
+button:hover{background:#26364a;color:#fff}
+button:disabled{opacity:.38;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.primary{color:#07211f;background:var(--mint);border-color:transparent;font-weight:700}
+.primary:hover{background:#86fadb;color:#07211f}
+.square{width:34px;padding:0}
+.mint{color:var(--mint)}
+.red{color:var(--red)}
+.indigo{color:var(--indigo)}
+.amber{color:var(--amber)}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* App Shell */
+.app{
+  height:100vh;
+  display:grid;
+  grid-template-rows:58px 1fr 52px;
+}
+
+/* Header */
+header{
+  border-bottom:1px solid var(--edge);
+  background:#080e17d8;
+  backdrop-filter:blur(8px);
+  z-index:10;
+}
+.hbar{
+  width:min(1440px,95%);
+  height:100%;
+  margin:0 auto;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+}
+.logo{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-size:18px;
+  font-weight:750;
+  letter-spacing:-.4px;
+}
+.logo span{font-weight:600;color:#d6e3f5}
+nav.chapters{
+  display:flex;
+  align-items:center;
+  height:100%;
+  gap:clamp(14px,2.4vw,38px);
+}
+nav.chapters button{
+  height:100%;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:var(--muted);
+  padding:0 2px;
+  position:relative;
+  font-size:14px;
+}
+nav.chapters button:hover{color:#fff;background:transparent}
+nav.chapters button.on{color:var(--mint)}
+nav.chapters button.on::after{
+  content:"";
+  position:absolute;
+  left:0;right:0;bottom:-1px;
+  height:3px;
+  background:var(--mint);
+}
+.hright{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.stamp{
+  font:600 12px var(--mono);
+  letter-spacing:1px;
+  color:#9bb3c9;
+  margin-right:4px;
+}
+
+/* Stage */
+main.stage{
+  position:relative;
+  overflow:hidden;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:clamp(12px,2vh,22px) clamp(16px,2.5vw,36px);
+}
+.slide{
+  display:none;
+  width:min(1380px,100%);
+  height:100%;
+  max-height:790px;
+  flex-direction:column;
+  justify-content:center;
+  gap:clamp(11px,1.6vh,18px);
+  animation:slideIn .26s cubic-bezier(.2,.8,.2,1);
+}
+.slide.active{display:flex}
+.slide.full-fill{max-height:none;justify-content:stretch}
+@keyframes slideIn{
+  from{opacity:0;transform:translateY(10px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+/* Typography */
+.shead{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:16px;
+}
+.kicker{
+  font:600 12px var(--mono);
+  letter-spacing:2px;
+  color:var(--mint);
+  margin-bottom:6px;
+}
+h1{
+  margin:0;
+  font-size:clamp(24px,2.5vw,35px);
+  line-height:1.22;
+  letter-spacing:-.5px;
+  font-weight:750;
+}
+h2{
+  margin:0;
+  font-size:clamp(16px,1.3vw,19px);
+  font-weight:700;
+  line-height:1.35;
+}
+p{margin:0;color:var(--sub);font-size:clamp(14.5px,1.14vw,16.5px);line-height:1.74}
+
+/* Hero Cover & Ending Slides */
+.hero-card{
+  position:relative;
+  background:radial-gradient(ellipse at 50% 0%,#162c4290,transparent 65%),var(--panel);
+  border:1px solid var(--edge-2);
+  border-radius:20px;
+  padding:clamp(36px,6vh,68px) clamp(28px,5vw,72px);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  gap:clamp(16px,2.4vh,26px);
+  box-shadow:0 24px 70px #00000066;
+}
+.hero-icon{
+  width:72px;height:72px;
+  border-radius:18px;
+  background:#0a1320;
+  border:1px solid var(--edge-2);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 36px #45e9c520;
+}
+.hero-title{
+  font-size:clamp(30px,3.6vw,50px);
+  line-height:1.22;
+  letter-spacing:-.8px;
+  max-width:980px;
+}
+.hero-sub{
+  font-size:clamp(16px,1.32vw,19px);
+  line-height:1.8;
+  color:#cad8eb;
+  max-width:860px;
+}
+.meta-row{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:12px;
+  margin-top:8px;
+}
+.pill{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:7px 15px;
+  border-radius:999px;
+  background:#0c1522;
+  border:1px solid var(--edge);
+  color:#b9cbe0;
+  font-size:13.5px;
+}
+.pill b{color:var(--mint);font-weight:650}
+.hero-actions{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:12px;
+  margin-top:6px;
+}
+
+/* Panels & Layouts */
+.panel{
+  background:var(--panel);
+  border:1px solid var(--edge);
+  border-radius:15px;
+  overflow:hidden;
+}
+.pad{padding:clamp(15px,1.9vh,23px) clamp(18px,2vw,26px)}
+.grid-2{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:clamp(14px,1.6vw,20px);
+}
+.grid-2-wide{
+  display:grid;
+  grid-template-columns:1.32fr 1fr;
+  gap:clamp(14px,1.6vw,20px);
+  align-items:stretch;
+}
+.grid-2-right{
+  display:grid;
+  grid-template-columns:1fr 1.28fr;
+  gap:clamp(14px,1.6vw,20px);
+  align-items:stretch;
+}
+.grid-3{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(12px,1.4vw,18px);
+}
+.stack{display:flex;flex-direction:column;gap:clamp(10px,1.3vh,15px)}
+
+/* KPI Strip */
+.kpi-strip{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:16px;
+}
+.kpi{
+  background:var(--panel);
+  border:1px solid var(--edge);
+  border-radius:13px;
+  padding:16px 20px;
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+}
+.kpi b{
+  font:700 clamp(26px,2.3vw,34px) var(--mono);
+  line-height:1.15;
+}
+.kpi span{font-size:13.5px;color:var(--muted)}
+
+/* Bullets */
+.list{
+  margin:0;
+  padding:0;
+  list-style:none;
+  display:flex;
+  flex-direction:column;
+  gap:clamp(10px,1.4vh,15px);
+}
+.list li{
+  position:relative;
+  padding-left:20px;
+  color:var(--sub);
+  font-size:clamp(14.5px,1.14vw,16.5px);
+  line-height:1.74;
+}
+.list li::before{
+  content:"";
+  position:absolute;
+  left:0;
+  top:.68em;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--mint);
+  box-shadow:0 0 8px #45e9c555;
+}
+.list li.red-dot::before{background:var(--red);box-shadow:0 0 8px #ff876f55}
+
+/* Tags & Mechanism diagrams */
+.tag{
+  display:inline-flex;
+  align-items:center;
+  font:700 13px var(--mono);
+  letter-spacing:.6px;
+  padding:2px 9px;
+  border-radius:6px;
+}
+.tag.red{color:var(--red);background:#ff876f1f}
+.tag.mint{color:var(--mint);background:#45e9c51f}
+.tag.amber{color:var(--amber);background:#f5c8691f}
+.tag.indigo{color:var(--indigo);background:#929fff1f}
+.mtitle{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:14px;
+}
+.diagram{
+  display:grid;
+  grid-template-columns:46px 1fr;
+  align-items:center;
+  gap:10px;
+  color:var(--muted);
+  font-size:13px;
+  margin:14px 0 18px;
+}
+.lane{
+  height:18px;
+  border-radius:5px;
+  background:repeating-linear-gradient(90deg,#263248,#263248 1px,#182232 1px,#182232 16.66%);
+  overflow:hidden;
+  position:relative;
+}
+.lane em{
+  display:block;
+  height:100%;
+  border-radius:4px;
+  background:var(--indigo);
+}
+.lane.new em{background:var(--amber)}
+
+/* Pipeline */
+.pipe{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+}
+.step-box{
+  background:#0d1522;
+  border:1px solid var(--edge);
+  border-radius:11px;
+  padding:11px 14px;
+}
+.step-box .num{
+  font:700 11.5px var(--mono);
+  color:var(--mint);
+  letter-spacing:1px;
+}
+.step-box strong{
+  display:inline;
+  margin-left:6px;
+  font-size:14.5px;
+  color:var(--text);
+}
+.step-box span{font-size:13px;color:var(--muted);line-height:1.5;display:block;margin-top:4px}
+
+/* Tables */
+table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:clamp(13.5px,1.08vw,15.5px);
+}
+th,td{
+  padding:10px 12px;
+  border-bottom:1px solid var(--edge);
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+th{font-size:13px;color:var(--muted);font-weight:600}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+td:not(:first-child){font-family:var(--mono)}
+tr:last-child td{border-bottom:0}
+tr.hl td{background:#45e9c510;font-weight:700}
+
+/* Charts */
+.chart-wrap{
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+}
+.chart-wrap svg{
+  width:100%;
+  height:auto;
+  display:block;
+}
+.note{
+  font-size:13px;
+  color:var(--muted);
+  line-height:1.65;
+}
+.callout{
+  background:#0d1624;
+  border:1px solid var(--edge);
+  border-left:3px solid var(--mint);
+  border-radius:10px;
+  padding:12px 18px;
+  color:#d6e3f5;
+  font-size:clamp(14px,1.1vw,15.5px);
+  line-height:1.7;
+}
+
+/* Segmented controls & embedded lab */
+.segments{
+  display:inline-flex;
+  background:#0d1520;
+  border:1px solid var(--edge);
+  border-radius:10px;
+  padding:3px;
+  gap:2px;
+}
+.segments button{
+  min-height:30px;
+  padding:0 13px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:var(--muted);
+  font-size:13px;
+}
+.segments button.on{
+  background:#253548;
+  color:#f8fbff;
+  box-shadow:inset 0 0 0 1px #334961;
+}
+.demo-pane{display:none;flex:1;min-height:0}
+.demo-pane.on{display:flex;flex-direction:column;gap:10px}
+.iframe-box{
+  flex:1;
+  min-height:0;
+  border:1px solid var(--edge-2);
+  border-radius:13px;
+  overflow:hidden;
+  background:#070b12;
+  display:flex;
+  flex-direction:column;
+}
+.iframe-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:7px 14px;
+  background:#0e1624;
+  border-bottom:1px solid var(--edge);
+  font-size:13px;
+}
+.iframe-bar input{
+  background:#080e17;
+  border:1px solid var(--edge-2);
+  border-radius:6px;
+  padding:4px 10px;
+  font:13px var(--mono);
+  width:230px;
+}
+.iframe-box iframe{
+  width:100%;
+  flex:1;
+  border:0;
+  background:#070b12;
+}
+.preview-box{
+  flex:1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  background:#080d19;
+  border:1px solid var(--edge-2);
+  border-radius:13px;
+  padding:14px;
+  overflow:hidden;
+}
+.preview-box img{
+  max-width:100%;
+  max-height:100%;
+  object-fit:contain;
+  border-radius:8px;
+}
+
+/* Footer controls */
+footer.deckbar{
+  position:relative;
+  border-top:1px solid var(--edge);
+  background:#080e17e6;
+  display:flex;
+  align-items:center;
+}
+.progress{
+  position:absolute;
+  top:-1px;left:0;
+  height:2px;
+  background:var(--mint);
+  box-shadow:0 0 10px #45e9c588;
+  transition:width .25s ease;
+}
+.fbar{
+  width:min(1440px,95%);
+  margin:0 auto;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+}
+.navbtns{display:flex;align-items:center;gap:8px}
+.dots-nav{display:flex;align-items:center;gap:6px}
+.dots-nav button{
+  width:8px;height:8px;
+  min-height:8px;
+  padding:0;
+  border-radius:99px;
+  border:0;
+  background:#2a3a4f;
+  transition:width .2s,background .2s;
+}
+.dots-nav button.on{
+  width:24px;
+  background:var(--mint);
+}
+.keys{font-size:12px;color:#8496ac;display:flex;align-items:center;gap:12px}
+kbd{
+  font:11px var(--mono);
+  padding:1px 5px;
+  border:1px solid #334053;
+  border-radius:4px;
+  color:#c5d4e8;
+}
+
+/* Dialogs */
+dialog{
+  border:0;
+  background:#101925;
+  color:var(--text);
+  padding:0;
+}
+dialog::backdrop{background:#030712b8;backdrop-filter:blur(4px)}
+#tocDialog{
+  width:min(450px,92vw);
+  height:100%;
+  max-height:100%;
+  margin:0 0 0 auto;
+  border-left:1px solid #2e3d50;
+  padding:0 22px 22px;
+}
+.dhead{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:18px 0;
+  border-bottom:1px solid var(--edge);
+  position:sticky;
+  top:0;
+  background:#101925;
+}
+.toc-list{
+  display:flex;
+  flex-direction:column;
+  margin-top:10px;
+}
+.toc-item{
+  width:100%;
+  justify-content:flex-start;
+  text-align:left;
+  border:0;
+  border-bottom:1px solid var(--edge);
+  border-radius:0;
+  background:transparent;
+  padding:11px 6px;
+  gap:12px;
+  white-space:normal;
+  font-weight:500;
+}
+.toc-item:hover{background:#182435}
+.toc-item.on{color:var(--mint)}
+.toc-num{font:700 13px var(--mono);color:var(--muted);min-width:24px}
+.toc-item.on .toc-num{color:var(--mint)}
+
+#labModal{
+  width:min(1440px,96vw);
+  height:min(880px,92vh);
+  border:1px solid var(--edge-2);
+  border-radius:16px;
+  overflow:hidden;
+}
+#labModal .modal-wrap{
+  display:flex;
+  flex-direction:column;
+  height:100%;
+}
+#labModal .mbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:10px 16px;
+  background:#0b121e;
+  border-bottom:1px solid var(--edge);
+}
+#labModal iframe{
+  flex:1;
+  width:100%;
+  border:0;
+  background:#070b12;
+}
+
+@media (max-width:980px){
+  .grid-2,.grid-2-wide,.grid-2-right,.grid-3,.pipe,.kpi-strip{grid-template-columns:1fr}
+  .keys,nav.chapters{display:none}
+  .slide{overflow-y:auto;justify-content:flex-start;padding-bottom:12px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="hbar">
+      <div class="logo">
+        <svg viewBox="0 0 40 40" width="32" height="32" fill="none" aria-hidden="true">
+          <path d="M4 13H14L23 27H35M4 27H14L23 13H35" stroke="#45e9c5" stroke-width="3.6"/>
+          <path d="M28 6L36 13L28 20M28 20L36 27L28 34" stroke="#45e9c5" stroke-width="3.4"/>
+        </svg>
+        <div>HTTP-FLV <span>切流汇报</span></div>
+      </div>
+      <nav class="chapters" id="chapterNav">
+        <button data-target="1" class="on">01 论文讲解</button>
+        <button data-target="4">02 实验室动画</button>
+        <button data-target="6">03 实验室数据</button>
+        <button data-target="11">04 总结</button>
+      </nav>
+      <div class="hright">
+        <span class="stamp" id="pageStamp">01 / 13</span>
+        <button id="tocBtn" title="目录 · M">目录</button>
+        <button id="openLabTop" title="弹出双屏演示动画">演示动画</button>
+        <button class="square" id="fullBtn" title="全屏 · F" aria-label="切换全屏">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+
+    <!-- SLIDE 01: 标题页 -->
+    <section class="slide active" data-chapter="-1" data-title="标题页 · HTTP-FLV 弱网直播切换清晰度的实验与对比">
+      <div class="hero-card">
+        <div class="hero-icon">
+          <svg viewBox="0 0 40 40" width="42" height="42" fill="none" aria-hidden="true">
+            <path d="M4 13H14L23 27H35M4 27H14L23 13H35" stroke="#45e9c5" stroke-width="3.6"/>
+            <path d="M28 6L36 13L28 20M28 20L36 27L28 34" stroke="#45e9c5" stroke-width="3.4"/>
+          </svg>
+        </div>
+        <div class="kicker" style="margin-bottom:0">计算机网络课程汇报 &nbsp; / &nbsp; STM_01</div>
+        <h1 class="hero-title">HTTP-FLV 弱网直播切换清晰度的实验与对比</h1>
+        <p class="hero-sub">基于 SIGCOMM 2026 直播切流论文复现客户端切换与服务器切换两种方案，依次通过论文原理讲解、双屏交互动画演示与实验室实测数据展示弱网卡顿的成因与优化效果。</p>
+        <div class="meta-row">
+          <span class="pill"><b>01</b> 论文背景与方案对比</span>
+          <span class="pill"><b>02</b> 实验室双屏动画演示</span>
+          <span class="pill"><b>03</b> 实测与四百组模拟数据</span>
+          <span class="pill"><b>04</b> 核心结论与局限</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 02: 论文背景与线上结果 -->
+    <section class="slide" data-chapter="0" data-title="原论文提出由边缘服务器执行切流以减少弱网卡顿">
+      <div class="shead">
+        <div>
+          <div class="kicker">01 &nbsp; / &nbsp; 论文讲解 · 背景与成果</div>
+          <h1>原论文提出由边缘服务器执行切流以减少弱网卡顿</h1>
+        </div>
+        <span class="tag mint">SIGCOMM 2026 · §4 &amp; 算法 1</span>
+      </div>
+      <div class="panel pad">
+        <ul class="list">
+          <li>本研究参考 Le Zhang 等人发表于 SIGCOMM 2026 的 HTTP-FLV 直播系统论文，论文针对弱网降低清晰度时画面容易停顿的问题，对比了客户端执行和边缘服务器执行两种切流方案。</li>
+          <li>原论文在每天超过二十亿次播放的真实线上环境中开展了为期两周的对比测试，结果显示把切换动作改到边缘服务器执行能够明显减少卡顿时间并提高切换平滑比例。</li>
+          <li>本次汇报重点复现论文第四节与算法一的核心切换流程，固定双方降低清晰度的时间和目标档位，单独检验不同执行位置对播放流畅度的影响。</li>
+        </ul>
+      </div>
+      <div class="kpi-strip">
+        <div class="kpi">
+          <b class="mint">−13.3%</b>
+          <span>原论文线上测试中降档单次切换卡顿时长降幅</span>
+        </div>
+        <div class="kpi">
+          <b class="indigo">+35.5%</b>
+          <span>原论文线上测试中降档平滑切换比例提升幅度</span>
+        </div>
+        <div class="kpi">
+          <b class="amber">−28.7%</b>
+          <span>原论文线上测试中弱网用户整场观看的视频卡顿率降幅</span>
+        </div>
+      </div>
+      <p class="note">论文来源：Le Zhang et al., Adaptive Bitrate Live Streaming over HTTP-FLV: A Practical System Perspective, SIGCOMM 2026, pp. 730–742。上述三项数字为原论文线上测试结果，后文实验室数据用于受控环境下的原理验证。</p>
+    </section>
+
+    <!-- SLIDE 03: 论文原理 - 关键帧边界 -->
+    <section class="slide" data-chapter="0" data-title="直播切换清晰度必须对齐到视频的关键帧位置">
+      <div class="shead">
+        <div>
+          <div class="kicker">01 &nbsp; / &nbsp; 论文讲解 · 帧结构约束</div>
+          <h1>直播切换清晰度必须对齐到视频的关键帧位置</h1>
+        </div>
+        <span class="tag indigo">GOP = 1.0 s · 25 fps</span>
+      </div>
+      <div class="panel pad">
+        <ul class="list">
+          <li>常见点播协议按整段视频文件依次请求并在片段末尾自然切换，而 HTTP-FLV 在同一条 HTTP 响应里持续发送视频数据，切换清晰度时必须明确旧视频在哪一帧结束以及新视频从哪一帧开始。</li>
+          <li>播放器只能从可以独立解码的关键帧开始解码新清晰度，因此实验将高清 6 Mbps 与低清 1.6 Mbps 两个视频都编码为每 1 秒对齐一个关键帧，保证两边都能在同一视频时刻顺畅接续。</li>
+        </ul>
+      </div>
+      <div class="panel pad">
+        <div class="chart-wrap">
+          <svg viewBox="0 0 1120 190" role="img" aria-label="高低清晰度关键帧对齐示意图">
+            <rect x="0" y="0" width="1120" height="190" fill="#101722"/>
+            <text x="20" y="30" font-size="14" fill="#9caec2">视频时间（高清和低清视频每 1 秒对齐一个完整关键帧）</text>
+            <g stroke="#222e3f" stroke-width="1" stroke-dasharray="4 4">
+              <line x1="150" y1="48" x2="150" y2="156"/>
+              <line x1="370" y1="48" x2="370" y2="156"/>
+              <line x1="590" y1="48" x2="590" y2="156"/>
+              <line x1="810" y1="48" x2="810" y2="156"/>
+              <line x1="1030" y1="48" x2="1030" y2="156"/>
+            </g>
+            <text x="20" y="76" font-size="14" font-weight="700" fill="#929fff">高清 6.0 Mbps</text>
+            <rect x="150" y="58" width="440" height="28" rx="6" fill="#929fff33" stroke="#929fff" stroke-width="1.6"/>
+            <rect x="590" y="58" width="440" height="28" rx="6" fill="#182232" stroke="#2c3c52" stroke-width="1.2" stroke-dasharray="5 4"/>
+            <rect x="150" y="58" width="14" height="28" rx="3" fill="#929fff"/>
+            <rect x="370" y="58" width="14" height="28" rx="3" fill="#929fff"/>
+            <rect x="590" y="58" width="14" height="28" rx="3" fill="#45e9c5"/>
+            <rect x="810" y="58" width="14" height="28" rx="3" fill="#41556e"/>
+            <text x="260" y="77" font-size="13" fill="#dbe2ff" text-anchor="middle">第 3 秒（正常播高清）</text>
+            <text x="480" y="77" font-size="13" fill="#dbe2ff" text-anchor="middle">第 4 秒（继续发高清直到第 5 秒）</text>
+
+            <text x="20" y="128" font-size="14" font-weight="700" fill="#f5c869">低清 1.6 Mbps</text>
+            <rect x="150" y="110" width="440" height="28" rx="6" fill="#182232" stroke="#2c3c52" stroke-width="1.2" stroke-dasharray="5 4"/>
+            <rect x="590" y="110" width="440" height="28" rx="6" fill="#f5c8692c" stroke="#f5c869" stroke-width="1.6"/>
+            <rect x="590" y="110" width="14" height="28" rx="3" fill="#45e9c5"/>
+            <rect x="810" y="110" width="14" height="28" rx="3" fill="#f5c869"/>
+            <text x="700" y="129" font-size="13" fill="#ffefc7" text-anchor="middle">第 5 秒（从这里接上低清）</text>
+            <text x="920" y="129" font-size="13" fill="#ffefc7" text-anchor="middle">第 6 秒（稳定播放低清）</text>
+
+            <line x1="590" y1="42" x2="590" y2="156" stroke="#45e9c5" stroke-width="2.4"/>
+            <rect x="512" y="14" width="156" height="24" rx="5" fill="#45e9c522" stroke="#45e9c5" stroke-width="1"/>
+            <text x="590" y="30" font-size="12" font-weight="700" fill="#45e9c5" text-anchor="middle">切换位置：视频第 5 秒</text>
+            <g font-size="13" fill="#9caec2" font-family="Cascadia Mono, Consolas, monospace" text-anchor="middle">
+              <text x="150" y="176">3.0 s</text>
+              <text x="370" y="176">4.0 s</text>
+              <text x="590" y="176" fill="#45e9c5" font-weight="700">5.0 s</text>
+              <text x="810" y="176">6.0 s</text>
+              <text x="1030" y="176">7.0 s</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 04: 论文原理 - CES vs SES -->
+    <section class="slide" data-chapter="0" data-title="不同切换方式决定了两路视频是否分摊同一条网速">
+      <div class="shead">
+        <div>
+          <div class="kicker">01 &nbsp; / &nbsp; 论文讲解 · 两种方案对比</div>
+          <h1>不同切换方式决定了两路视频是否分摊同一条网速</h1>
+        </div>
+        <span class="tag mint">客户端选档 · 对比执行位置</span>
+      </div>
+      <div class="grid-2">
+        <article class="panel pad">
+          <div class="mtitle">
+            <span class="tag red">CES</span>
+            <h2>客户端自己切换</h2>
+          </div>
+          <div class="diagram">
+            <span>旧高清</span>
+            <div class="lane"><em style="width:78%"></em></div>
+            <span>新低清</span>
+            <div class="lane new"><em style="margin-left:38%;width:62%"></em></div>
+          </div>
+          <ul class="list">
+            <li class="red-dot">客户端在保持旧高清连接不断开的同时再发一条新请求下载低清视频，必须等旧高清播完当前片段并且收齐新旧两个关键帧后才能切到低清并关闭旧连接。</li>
+            <li class="red-dot">这种方式不需要服务器做复杂改动，但在切换过程中新旧两路视频同时传输会分摊同一条网络的有限带宽。</li>
+          </ul>
+        </article>
+        <article class="panel pad">
+          <div class="mtitle">
+            <span class="tag mint">SES</span>
+            <h2>边缘服务器帮忙切换</h2>
+          </div>
+          <div class="diagram">
+            <span>旧高清</span>
+            <div class="lane"><em style="width:52%"></em></div>
+            <span>新低清</span>
+            <div class="lane new"><em style="margin-left:52%;width:48%"></em></div>
+          </div>
+          <ul class="list">
+            <li>客户端只需要通知服务器降低清晰度，服务器在发送下一个旧关键帧前检查低清视频是否准备好，如果时间戳一致就直接在原来的连接里顺序改发低清视频。</li>
+            <li>这种方式全程只传一路视频，避免了新旧两路分摊带宽，但需要服务器记录每个用户的播放状态并控制旧数据的发送排队。</li>
+          </ul>
+        </article>
+      </div>
+      <div class="callout">
+        如果两路视频分摊带宽是造成卡顿的主要原因，那么网速慢时两种方案的卡顿差距会很明显，而网速足够快时两边都不会卡顿，下一页将通过实验室动画直接展示这一过程。
+      </div>
+    </section>
+
+    <!-- SLIDE 05: 实验室动画演示（直接默认展开可操作动画） -->
+    <section class="slide full-fill" data-chapter="1" data-title="双屏实验室动画直观展示弱网切换时的画面停顿">
+      <div class="shead">
+        <div>
+          <div class="kicker">02 &nbsp; / &nbsp; 实验室动画演示</div>
+          <h1>双屏实验室动画直观展示弱网切换时的画面停顿</h1>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button id="reloadLab">重置动画</button>
+          <button class="open-lab-btn" data-lab="实验室.html#embed=demo">放大全屏</button>
+        </div>
+      </div>
+
+      <div class="iframe-box">
+        <iframe id="labFrame" data-src="实验室.html#embed=demo" title="HTTP-FLV 切流双屏演示动画"></iframe>
+      </div>
+    </section>
+
+    <!-- SLIDE 06: 动画现象与时间线拆解 -->
+    <section class="slide" data-chapter="1" data-title="同时传输两路视频降低了旧画面的下载速度">
+      <div class="shead">
+        <div>
+          <div class="kicker">02 &nbsp; / &nbsp; 实验室动画 · 现象拆解</div>
+          <h1>同时传输两路视频降低了旧画面的下载速度</h1>
+        </div>
+        <span class="tag amber">以本机弱网第 1 轮为例</span>
+      </div>
+      <div class="grid-2-right">
+        <div class="panel pad stack">
+          <h2>关键时间点对比</h2>
+          <table>
+            <thead>
+              <tr><th>关键步骤</th><th class="red">CES 客户端</th><th class="mint">SES 服务器</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>发出降清晰度请求</td><td>4.11 s</td><td>4.11 s</td></tr>
+              <tr><td>下完低清第 1 个关键帧</td><td class="red">4.79 s</td><td>5.89 s</td></tr>
+              <tr class="hl"><td>屏幕上真正播出低清画面</td><td class="red">7.62 s</td><td class="mint">5.95 s</td></tr>
+              <tr><td>切换到的视频画面位置</td><td>第 5.0 s</td><td>第 5.0 s</td></tr>
+              <tr><td>这一轮总共卡顿时间</td><td class="red">2.62 s</td><td class="mint">0.95 s</td></tr>
+            </tbody>
+          </table>
+          <p class="note">前三行是从点击播放开始算的实际经过时间，第四行是视频内容本身播放到的秒数。</p>
+        </div>
+        <div class="panel pad stack">
+          <h2>下完时间与播出时间对比</h2>
+          <div class="chart-wrap">
+            <svg viewBox="0 0 640 235" role="img" aria-label="CES 与 SES 下载完成与播出时间对比">
+              <rect x="0" y="0" width="640" height="235" fill="#101722"/>
+              <g stroke="#222e3f" stroke-width="1">
+                <line x1="70" y1="26" x2="70" y2="195"/>
+                <line x1="200" y1="26" x2="200" y2="195"/>
+                <line x1="330" y1="26" x2="330" y2="195"/>
+                <line x1="460" y1="26" x2="460" y2="195"/>
+                <line x1="590" y1="26" x2="590" y2="195"/>
+              </g>
+              <line x1="83.9" y1="20" x2="83.9" y2="195" stroke="#f5c869" stroke-width="1.8" stroke-dasharray="4 4"/>
+              <text x="89" y="34" font-size="12" fill="#f5c869">4.11 s 请求</text>
+
+              <text x="16" y="84" font-size="14" font-weight="700" fill="#ff876f">CES</text>
+              <rect x="83.9" y="64" width="89.1" height="26" rx="5" fill="#f5c86940" stroke="#f5c869" stroke-width="1.3"/>
+              <rect x="173.0" y="64" width="367.5" height="26" rx="5" fill="#ff876f2b" stroke="#ff876f" stroke-width="1.5"/>
+              <circle cx="173.0" cy="77" r="6" fill="#f5c869"/>
+              <circle cx="540.5" cy="77" r="6.5" fill="#ff876f"/>
+              <text x="173.0" y="55" font-size="12" fill="#f5c869" font-family="Cascadia Mono, Consolas, monospace" text-anchor="middle">4.79 s 下完</text>
+              <text x="356" y="82" font-size="12" fill="#ffd2c8" text-anchor="middle">等待旧画面下完 2.83 s</text>
+              <text x="540.5" y="55" font-size="12" font-weight="700" fill="#ff876f" font-family="Cascadia Mono, Consolas, monospace" text-anchor="middle">7.62 s 播出</text>
+
+              <text x="16" y="156" font-size="14" font-weight="700" fill="#45e9c5">SES</text>
+              <rect x="83.9" y="136" width="232.1" height="26" rx="5" fill="#929fff33" stroke="#929fff" stroke-width="1.3"/>
+              <circle cx="316.0" cy="149" r="6" fill="#f5c869"/>
+              <circle cx="326.0" cy="149" r="6.5" fill="#45e9c5"/>
+              <text x="200" y="154" font-size="12" fill="#d7ddff" text-anchor="middle">单路集中下完旧画面</text>
+              <text x="321" y="126" font-size="12" font-weight="700" fill="#45e9c5" font-family="Cascadia Mono, Consolas, monospace" text-anchor="middle">5.89 s 下完 / 5.95 s 播出</text>
+
+              <line x1="323.6" y1="180" x2="540.5" y2="180" stroke="#45e9c5" stroke-width="2"/>
+              <text x="432" y="174" font-size="12" font-weight="700" fill="#45e9c5" text-anchor="middle">SES 早 1.67 s 播出低清画面</text>
+
+              <g font-size="12" fill="#9caec2" font-family="Cascadia Mono, Consolas, monospace" text-anchor="middle">
+                <text x="70" y="218">4.0 s</text>
+                <text x="200" y="218">5.0 s</text>
+                <text x="330" y="218">6.0 s</text>
+                <text x="460" y="218">7.0 s</text>
+                <text x="590" y="218">8.0 s</text>
+              </g>
+            </svg>
+          </div>
+          <p>两边最终切换的都是视频第 5 秒的画面，CES 虽然早 1.10 秒下完了第 5 秒的低清关键帧，但新旧两路视频分摊了 2.6 Mbps 的网速导致第 4 到第 5 秒的旧高清画面迟迟下不完，而 SES 先集中网速把旧画面传到第 5 秒再发低清画面，所以早了 1.67 秒播出。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 07: 实验室数据 - 本机真实播放设计与缓冲曲线 -->
+    <section class="slide" data-chapter="2" data-title="本机独立限速的真实播放记录了缓冲耗尽与恢复过程">
+      <div class="shead">
+        <div>
+          <div class="kicker">03 &nbsp; / &nbsp; 实验室数据 · 本机实测轨迹</div>
+          <h1>本机独立限速的真实播放记录了缓冲耗尽与恢复过程</h1>
+        </div>
+        <span class="tag mint">真实 FLV 传输与浏览器解码</span>
+      </div>
+      <div class="pipe">
+        <div class="step-box">
+          <span class="num">01</span><strong>真实视频</strong>
+          <span>同一段 10 秒视频压成 6 Mbps 与 1.6 Mbps 两档</span>
+        </div>
+        <div class="step-box">
+          <span class="num">02</span><strong>独立限速</strong>
+          <span>左右两边各分配一份完全相同的独立网速限制</span>
+        </div>
+        <div class="step-box">
+          <span class="num">03</span><strong>统一延迟</strong>
+          <span>预缓冲 480 ms，视频下行与指令上行各延迟 70 ms</span>
+        </div>
+        <div class="step-box">
+          <span class="num">04</span><strong>卡顿统计</strong>
+          <span>仅统计请求后画面因缺少可播帧而停住的时间</span>
+        </div>
+      </div>
+      <div class="panel pad" style="padding-top:14px;padding-bottom:12px">
+        <div class="chart-wrap">
+          <svg viewBox="0 0 1120 405" role="img" aria-label="弱网第 1 轮连续可播缓冲变化曲线">
+            <rect x="0" y="0" width="1120" height="405" fill="#101722"/>
+            <text x="20" y="22" font-size="14" fill="#9caec2">播放器里还能继续播的缓冲时长（毫秒） · 本机弱网第 1 轮实测</text>
+            <circle cx="755" cy="17" r="5.5" fill="#ff876f"/><text x="768" y="22" font-size="14" font-weight="700" fill="#ff876f">CES（7.62 秒播出低清）</text>
+            <circle cx="945" cy="17" r="5.5" fill="#45e9c5"/><text x="958" y="22" font-size="14" font-weight="700" fill="#45e9c5">SES（5.95 秒播出低清）</text>
+            <rect x="341.8" y="46" width="704.2" height="268" fill="#f5c8690f"/>
+            <text x="1038" y="66" font-size="12" fill="#f5c869bb" text-anchor="end">3.60 秒起网速降到 2.6 Mbps</text>
+            <g stroke="#222e3f" stroke-width="1">
+              <line x1="98" y1="314" x2="1046" y2="314"/>
+              <line x1="98" y1="247" x2="1046" y2="247"/>
+              <line x1="98" y1="180" x2="1046" y2="180"/>
+              <line x1="98" y1="113" x2="1046" y2="113"/>
+              <line x1="98" y1="46" x2="1046" y2="46"/>
+            </g>
+            <g font-size="13" fill="#9caec2" font-family="Cascadia Mono, Consolas, monospace" text-anchor="end">
+              <text x="84" y="319">0</text>
+              <text x="84" y="252">750</text>
+              <text x="84" y="185">1,500</text>
+              <text x="84" y="118">2,250</text>
+              <text x="84" y="51">3,000</text>
+            </g>
+            <line x1="375.6" y1="46" x2="375.6" y2="352" stroke="#f5c869" stroke-width="1.8" stroke-dasharray="5 4"/>
+            <text x="375.6" y="38" font-size="12.5" font-weight="700" fill="#f5c869" text-anchor="middle">4.10 秒请求降清晰度</text>
+            <g transform="translate(0,-162)">
+              <polyline fill="none" stroke="#ff876f" stroke-width="3.2" stroke-linejoin="round" points="98.1,436.7 104.9,443.8 111.7,443.8 118.4,443.8 125.2,443.8 132.0,443.8 138.8,443.8 145.5,447.4 152.3,443.8 159.1,443.8 165.8,443.8 172.6,443.8 179.4,443.8 186.2,443.8 192.9,443.8 199.7,443.8 206.5,443.8 213.2,451.0 220.0,443.8 226.8,443.8 233.6,443.8 240.3,443.8 247.1,443.8 253.9,443.8 260.6,443.8 267.4,443.8 274.2,443.8 281.0,451.0 287.7,443.8 294.5,443.8 301.3,443.8 308.0,443.8 314.8,443.8 321.6,443.8 328.4,443.8 335.1,443.8 341.9,443.8 348.7,447.4 355.4,454.6 362.2,458.1 369.0,461.7 375.8,465.3 382.5,472.4 389.3,476.0 396.1,472.4 402.8,468.9 409.6,465.3 416.4,465.3 423.2,465.3 429.9,472.4 436.7,472.4 443.5,472.4 450.2,468.9 457.0,468.9 463.8,465.3 470.6,468.9 477.3,476.0 484.1,472.4 490.9,468.9 497.7,468.9 504.4,465.3 511.2,465.3 518.0,465.3 524.7,476.0 531.5,472.4 538.3,472.4 545.0,468.9 551.8,468.9 558.6,465.3 565.4,465.3 572.2,476.0 578.9,476.0 585.7,476.0 592.4,476.0 599.2,476.0 606.0,476.0 612.8,476.0 619.5,268.7 626.3,265.2 633.1,261.6 639.8,254.5 646.7,254.5 653.4,243.7 660.2,240.2 666.9,233.0 673.7,225.9 680.5,218.7 687.2,218.7 694.1,215.1 700.8,211.6 707.6,208.0 714.3,211.6 721.1,208.0 727.9,211.6 734.7,208.0 741.4,211.6 748.7,208.0 756.1,218.7 762.9,229.4 769.7,236.6 776.4,247.3 783.2,254.5 790.0,265.2 796.7,272.3 803.5,283.0 810.4,290.2 817.1,300.9 823.8,308.1 830.6,315.2 837.4,325.9 844.1,336.6 851.1,343.8 857.7,354.5 864.5,361.7 871.3,372.4 878.0,379.5 884.8,390.2 891.5,397.4 898.4,408.1 905.1,415.3 911.9,426.0 918.6,433.1 925.4,443.8 932.2,451.0 938.9,461.7 945.7,468.9 950.3,476.0"/>
+              <rect x="393.8" y="488" width="29.3" height="9" rx="2" fill="#ff876f"/>
+              <rect x="434.5" y="488" width="33.9" height="9" rx="2" fill="#ff876f"/>
+              <rect x="478.5" y="488" width="38.5" height="9" rx="2" fill="#ff876f"/>
+              <rect x="528.1" y="488" width="36.2" height="9" rx="2" fill="#ff876f"/>
+              <rect x="574.4" y="488" width="39.5" height="9" rx="2" fill="#ff876f"/>
+              <circle cx="613.9" cy="476" r="6.5" fill="#ff876f" stroke="#101722" stroke-width="2"/>
+
+              <polyline fill="none" stroke="#45e9c5" stroke-width="3.2" stroke-linejoin="round" points="98.1,436.7 104.8,443.8 111.7,443.8 118.4,443.8 125.2,443.8 131.9,443.8 138.8,443.8 145.5,451.0 152.3,443.8 159.0,443.8 165.8,443.8 172.6,443.8 179.4,443.8 186.1,443.8 192.9,443.8 199.7,443.8 206.6,443.8 213.2,451.0 220.0,443.8 226.7,443.8 233.6,443.8 240.3,443.8 247.0,443.8 253.9,443.8 260.6,443.8 267.4,443.8 274.2,443.8 281.0,451.0 287.7,443.8 294.5,443.8 301.3,443.8 308.0,443.8 314.8,443.8 321.6,443.8 328.4,443.8 335.1,443.8 341.8,443.8 348.6,451.0 355.4,454.6 362.2,458.1 369.0,465.3 375.7,468.9 384.4,472.4 391.5,472.4 398.3,468.9 405.1,465.3 411.9,468.9 418.6,476.0 425.4,476.0 432.2,468.9 438.9,465.3 445.7,468.9 452.5,472.4 459.3,476.0 466.0,472.4 472.8,468.9 479.6,465.3 486.3,468.9 493.1,472.4 499.9,465.3 506.7,458.1 513.4,451.0 520.3,443.8 527.0,436.7 533.7,433.1 540.5,433.1 547.3,426.0 554.1,418.8 560.8,411.7 567.6,404.5 574.4,401.0 581.1,401.0 587.9,393.8 594.7,383.1 601.5,379.5 608.2,368.8 615.0,365.2 621.7,365.2 628.5,361.7 635.3,358.1 642.2,358.1 648.9,358.1 655.6,358.1 662.4,358.1 669.2,358.1 675.9,358.1 682.7,361.7 689.5,358.1 696.3,361.7 703.0,358.1 709.8,361.7 716.6,358.1 723.3,361.7 730.2,358.1 736.9,358.1 743.7,358.1 750.4,361.7 757.2,368.8 764.0,379.5 770.7,386.7 777.5,397.4 784.3,404.5 791.1,415.3 797.8,422.4 804.6,433.1 811.4,440.3 818.1,451.0 824.9,458.1 831.7,468.9 837.4,476.0"/>
+              <rect x="388.2" y="502" width="19.2" height="9" rx="2" fill="#45e9c5"/>
+              <rect x="424.2" y="502" width="19.2" height="9" rx="2" fill="#45e9c5"/>
+              <rect x="459.3" y="502" width="21.5" height="9" rx="2" fill="#45e9c5"/>
+              <rect x="496.6" y="502" width="4.4" height="9" rx="2" fill="#45e9c5"/>
+              <circle cx="501.0" cy="476" r="6.5" fill="#45e9c5" stroke="#101722" stroke-width="2"/>
+            </g>
+            <g font-size="12.5" fill="#9caec2" font-family="Cascadia Mono, Consolas, monospace" text-anchor="middle">
+              <text x="98" y="374">0 s</text>
+              <text x="233.4" y="374">2 s</text>
+              <text x="368.9" y="374">4 s</text>
+              <text x="504.3" y="374">6 s</text>
+              <text x="639.7" y="374">8 s</text>
+              <text x="775.1" y="374">10 s</text>
+              <text x="910.6" y="374">12 s</text>
+              <text x="1046" y="374">14 s</text>
+            </g>
+            <text x="20" y="396" font-size="12.5" fill="#9caec2">下方红条和绿条分别是 CES 和 SES 画面卡住的时段，圆点是低清画面第一次显示出来的时刻。</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 08: 实验室数据 - 五轮实测平均结果 -->
+    <section class="slide" data-chapter="2" data-title="弱网连续测试五轮服务器切换平均少卡 1.75 秒">
+      <div class="shead">
+        <div>
+          <div class="kicker">03 &nbsp; / &nbsp; 实验室数据 · 本机五轮均值</div>
+          <h1>弱网连续测试五轮服务器切换平均少卡 1.75 秒</h1>
+        </div>
+        <span class="tag mint">每种网速各测 5 轮</span>
+      </div>
+      <div class="grid-2-wide">
+        <div class="panel pad">
+          <div class="chart-wrap">
+            <svg viewBox="0 0 700 320" role="img" aria-label="本机实测平均切换卡顿对比图">
+              <rect x="0" y="0" width="700" height="320" fill="#101722"/>
+              <text x="16" y="24" font-size="14" fill="#9caec2">平均切换卡顿（毫秒）</text>
+              <circle cx="540" cy="18" r="5" fill="#ff876f"/><text x="552" y="23" font-size="13" font-weight="700" fill="#ff876f">CES</text>
+              <circle cx="615" cy="18" r="5" fill="#45e9c5"/><text x="627" y="23" font-size="13" font-weight="700" fill="#45e9c5">SES</text>
+              <g stroke="#222e3f" stroke-width="1">
+                <line x1="155" y1="48" x2="155" y2="275"/>
+                <line x1="251" y1="48" x2="251" y2="275"/>
+                <line x1="347" y1="48" x2="347" y2="275"/>
+                <line x1="443" y1="48" x2="443" y2="275"/>
+                <line x1="539" y1="48" x2="539" y2="275"/>
+                <line x1="635" y1="48" x2="635" y2="275"/>
+              </g>
+              <g font-size="12" fill="#9caec2" font-family="Cascadia Mono, Consolas, monospace" text-anchor="middle">
+                <text x="155" y="298">0</text>
+                <text x="251" y="298">600</text>
+                <text x="347" y="298">1,200</text>
+                <text x="443" y="298">1,800</text>
+                <text x="539" y="298">2,400</text>
+                <text x="635" y="298">3,000</text>
+              </g>
+              <text x="140" y="116" font-size="14" font-weight="600" fill="#f1f5ff" text-anchor="end">网速变慢</text>
+              <rect x="155" y="78" width="427.6" height="30" rx="5" fill="#ff876f"/>
+              <text x="592" y="99" font-size="15" font-weight="700" fill="#ff876f" font-family="Cascadia Mono, Consolas, monospace">2,673</text>
+              <rect x="155" y="116" width="148.4" height="30" rx="5" fill="#45e9c5"/>
+              <text x="313" y="137" font-size="15" font-weight="700" fill="#45e9c5" font-family="Cascadia Mono, Consolas, monospace">928</text>
+              <text x="140" y="226" font-size="14" font-weight="600" fill="#f1f5ff" text-anchor="end">网速充足</text>
+              <rect x="155" y="190" width="4" height="28" rx="2" fill="#ff876f"/>
+              <text x="169" y="210" font-size="15" font-weight="700" fill="#ff876f" font-family="Cascadia Mono, Consolas, monospace">0</text>
+              <rect x="155" y="226" width="4" height="28" rx="2" fill="#45e9c5"/>
+              <text x="169" y="246" font-size="15" font-weight="700" fill="#45e9c5" font-family="Cascadia Mono, Consolas, monospace">0</text>
+            </svg>
+          </div>
+        </div>
+        <div class="panel pad stack">
+          <h2>五轮平均数据</h2>
+          <table>
+            <thead>
+              <tr><th>网络情况</th><th>对比项</th><th class="red">CES</th><th class="mint">SES</th></tr>
+            </thead>
+            <tbody>
+              <tr class="hl"><td>网速变慢</td><td>平均卡顿</td><td class="red">2.67 s</td><td class="mint">0.93 s</td></tr>
+              <tr><td>网速变慢</td><td>总切换用时</td><td>3.57 s</td><td>1.83 s</td></tr>
+              <tr><td>网速变慢</td><td>总下载流量</td><td>5.02 MB</td><td>4.88 MB</td></tr>
+              <tr class="hl"><td>网速充足</td><td>平均卡顿</td><td>0 s</td><td>0 s</td></tr>
+              <tr><td>网速充足</td><td>总切换用时</td><td>0.90 s</td><td>0.90 s</td></tr>
+              <tr><td>网速充足</td><td>总下载流量</td><td>5.33 MB</td><td>4.88 MB</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="callout">
+        网速变慢时连续测了 5 轮，服务器切换每一轮都比客户端少卡且平均少卡 1.75 秒，而在网速一直充足时两边虽然都要等 0.90 秒才到切换位置，但旧画面足够维持播放所以全程完全不卡。
+      </div>
+    </section>
+
+    <!-- SLIDE 09: 实验室数据 - 400 组模拟数据 -->
+    <section class="slide" data-chapter="2" data-title="四百组模拟测试证明服务器切换在弱网下普遍更稳">
+      <div class="shead">
+        <div>
+          <div class="kicker">03 &nbsp; / &nbsp; 实验室数据 · 四百组批量模拟</div>
+          <h1>四百组模拟测试证明服务器切换在弱网下普遍更稳</h1>
+        </div>
+        <span class="tag indigo">4 种环境 × 每种 100 组</span>
+      </div>
+      <div class="grid-2-wide">
+        <div class="panel pad">
+          <div class="chart-wrap">
+            <svg viewBox="0 0 700 345" role="img" aria-label="四种模拟环境平均切换卡顿对比图">
+              <rect x="0" y="0" width="700" height="345" fill="#101722"/>
+              <text x="16" y="24" font-size="14" fill="#9caec2">平均切换卡顿（毫秒） · 每种情况测试 100 组不同网速与延迟</text>
+              <circle cx="540" cy="18" r="5" fill="#ff876f"/><text x="552" y="23" font-size="13" font-weight="700" fill="#ff876f">CES</text>
+              <circle cx="615" cy="18" r="5" fill="#45e9c5"/><text x="627" y="23" font-size="13" font-weight="700" fill="#45e9c5">SES</text>
+              <g stroke="#222e3f" stroke-width="1">
+                <line x1="150" y1="44" x2="150" y2="305"/>
+                <line x1="245" y1="44" x2="245" y2="305"/>
+                <line x1="340" y1="44" x2="340" y2="305"/>
+                <line x1="435" y1="44" x2="435" y2="305"/>
+                <line x1="530" y1="44" x2="530" y2="305"/>
+                <line x1="625" y1="44" x2="625" y2="305"/>
+              </g>
+              <g font-size="12" fill="#9caec2" font-family="Cascadia Mono, Consolas, monospace" text-anchor="middle">
+                <text x="150" y="328">0</text>
+                <text x="245" y="328">500</text>
+                <text x="340" y="328">1,000</text>
+                <text x="435" y="328">1,500</text>
+                <text x="530" y="328">2,000</text>
+                <text x="625" y="328">2,500</text>
+              </g>
+              <text x="136" y="84" font-size="14" font-weight="600" fill="#f1f5ff" text-anchor="end">弱网降清晰度</text>
+              <rect x="150" y="56" width="251.8" height="20" rx="4" fill="#ff876f"/>
+              <text x="411" y="71" font-size="14" font-weight="700" fill="#ff876f" font-family="Cascadia Mono, Consolas, monospace">1,326</text>
+              <rect x="150" y="82" width="61.2" height="20" rx="4" fill="#45e9c5"/>
+              <text x="221" y="97" font-size="14" font-weight="700" fill="#45e9c5" font-family="Cascadia Mono, Consolas, monospace">322</text>
+
+              <text x="136" y="150" font-size="14" font-weight="600" fill="#f1f5ff" text-anchor="end">弱网且要回源</text>
+              <rect x="150" y="122" width="417.9" height="20" rx="4" fill="#ff876f"/>
+              <text x="577" y="137" font-size="14" font-weight="700" fill="#ff876f" font-family="Cascadia Mono, Consolas, monospace">2,199</text>
+              <rect x="150" y="148" width="158.6" height="20" rx="4" fill="#45e9c5"/>
+              <text x="318" y="163" font-size="14" font-weight="700" fill="#45e9c5" font-family="Cascadia Mono, Consolas, monospace">835</text>
+
+              <text x="136" y="216" font-size="14" font-weight="600" fill="#f1f5ff" text-anchor="end">好网降清晰度</text>
+              <rect x="150" y="188" width="4" height="20" rx="2" fill="#ff876f"/>
+              <text x="163" y="203" font-size="14" font-weight="700" fill="#ff876f" font-family="Cascadia Mono, Consolas, monospace">0</text>
+              <rect x="150" y="214" width="4" height="20" rx="2" fill="#45e9c5"/>
+              <text x="163" y="229" font-size="14" font-weight="700" fill="#45e9c5" font-family="Cascadia Mono, Consolas, monospace">0</text>
+
+              <text x="136" y="282" font-size="14" font-weight="600" fill="#f1f5ff" text-anchor="end">恢复升清晰度</text>
+              <rect x="150" y="254" width="4" height="20" rx="2" fill="#ff876f"/>
+              <text x="163" y="269" font-size="14" font-weight="700" fill="#ff876f" font-family="Cascadia Mono, Consolas, monospace">0</text>
+              <rect x="150" y="280" width="4" height="20" rx="2" fill="#45e9c5"/>
+              <text x="163" y="295" font-size="14" font-weight="700" fill="#45e9c5" font-family="Cascadia Mono, Consolas, monospace">0</text>
+            </svg>
+          </div>
+        </div>
+        <div class="panel pad stack">
+          <h2>主要发现</h2>
+          <ul class="list">
+            <li>为了测试更多不同的网速和延迟组合，实验室批量模拟了 4 种常见网络环境共 400 组测试，每一组里两边面对的网络波动和降清晰度时间完全一致。</li>
+            <li>当附近服务器还没有存低清视频、需要多等 1.1 秒去源站拉取时，两边的卡顿都会增加，但服务器切换的平均卡顿仍比客户端少 1.36 秒。</li>
+            <li>当网速充足时无论是降低清晰度还是网速恢复后调高清晰度，两种方案的平均卡顿都为 0 秒。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: 实验室数据 - 少数反例 #1032 -->
+    <section class="slide" data-chapter="2" data-title="切换位置选晚会导致少数情况下客户端更流畅">
+      <div class="shead">
+        <div>
+          <div class="kicker">03 &nbsp; / &nbsp; 实验室数据 · 少数反例分析</div>
+          <h1>切换位置选晚会导致少数情况下客户端更流畅</h1>
+        </div>
+        <button class="open-lab-btn" data-lab="实验室.html#embed=demo&amp;example=1032">回放反例 #1032 动画</button>
+      </div>
+      <div class="grid-2-wide">
+        <div class="panel pad">
+          <div class="chart-wrap">
+            <svg id="pairsChart" viewBox="0 0 740 330" role="img" aria-label="弱网降清晰度 100 组测试卡顿差分布图"></svg>
+          </div>
+          <p class="note" style="margin-top:6px">纵轴是每组测试里 CES 减 SES 的卡顿差值（毫秒），绿色向上表示服务器少卡，红色向下表示客户端少卡。</p>
+        </div>
+        <div class="panel pad stack">
+          <div class="mtitle" style="margin-bottom:4px">
+            <span class="tag red">反例 #1032</span>
+            <h2>切换位置对比</h2>
+          </div>
+          <table>
+            <thead>
+              <tr><th>对比项</th><th class="red">CES 客户端</th><th class="mint">SES 服务器</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>实际切换的视频位置</td><td class="mint">第 5.0 秒</td><td class="red">第 6.0 秒</td></tr>
+              <tr class="hl"><td>这一组的卡顿时间</td><td class="mint">0 毫秒</td><td class="red">170 毫秒</td></tr>
+            </tbody>
+          </table>
+          <ul class="list">
+            <li class="red-dot">在 100 组弱网模拟里服务器切换有 89 组少卡、8 组相同，但也有 3 组是客户端表现更好，其中编号 #1032 是最典型的例子。</li>
+            <li>在 #1032 这一组里，客户端成功在视频第 5 秒完成零卡顿切换，而服务器错过了第 5 秒被迫推迟到第 6 秒才切换，多传了一秒高清视频导致卡顿 170 毫秒，说明选早还是选晚切换同样影响体验。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: 实验室数据 - 策略优化数据 -->
+    <section class="slide" data-chapter="2" data-title="调整发送顺序和限制旧数据排队都能明显减少卡顿">
+      <div class="shead">
+        <div>
+          <div class="kicker">03 &nbsp; / &nbsp; 实验室数据 · 优化方案对比</div>
+          <h1>调整发送顺序和限制旧数据排队都能明显减少卡顿</h1>
+        </div>
+        <span class="tag indigo">复用 100 组弱网模拟数据</span>
+      </div>
+      <div class="grid-2">
+        <div class="panel pad stack">
+          <div class="mtitle" style="margin-bottom:0">
+            <span class="tag red">优化 A</span>
+            <h2>调整客户端切换时的发送优先级</h2>
+          </div>
+          <div class="chart-wrap">
+            <svg viewBox="0 0 560 235" role="img" aria-label="调整旧流带宽占比与关键帧优先后的平均卡顿">
+              <rect x="0" y="0" width="560" height="235" fill="#101722"/>
+              <g stroke="#222e3f" stroke-width="1">
+                <line x1="65" y1="185" x2="535" y2="185"/>
+                <line x1="65" y1="147.5" x2="535" y2="147.5"/>
+                <line x1="65" y1="110" x2="535" y2="110"/>
+                <line x1="65" y1="72.5" x2="535" y2="72.5"/>
+                <line x1="65" y1="35" x2="535" y2="35"/>
+              </g>
+              <g font-size="11" fill="#9caec2" font-family="Cascadia Mono, Consolas, monospace" text-anchor="end">
+                <text x="55" y="189">0</text>
+                <text x="55" y="151">600</text>
+                <text x="55" y="114">1,200</text>
+                <text x="55" y="76">1,800</text>
+                <text x="55" y="39">2,400</text>
+              </g>
+              <polyline fill="none" stroke="#ff876f" stroke-width="3" points="95,65.6 177,83.4 259,102.2 341,122.8 423,134.5"/>
+              <line x1="423" y1="134.5" x2="505" y2="148.1" stroke="#f5c869" stroke-width="2.6" stroke-dasharray="5 4"/>
+              <g font-size="12" font-weight="700" font-family="Cascadia Mono, Consolas, monospace" text-anchor="middle">
+                <circle cx="95" cy="65.6" r="5.5" fill="#ff876f"/><text x="95" y="53" fill="#ff876f">1,910</text>
+                <circle cx="177" cy="83.4" r="5.5" fill="#ff876f"/><text x="177" y="71" fill="#ff876f">1,626</text>
+                <circle cx="259" cy="102.2" r="5.5" fill="#ff876f"/><text x="259" y="90" fill="#ff876f">1,326</text>
+                <circle cx="341" cy="122.8" r="5.5" fill="#ff876f"/><text x="341" y="110" fill="#ff876f">996</text>
+                <circle cx="423" cy="134.5" r="5.5" fill="#ff876f"/><text x="423" y="122" fill="#ff876f">808</text>
+                <circle cx="505" cy="148.1" r="6" fill="#f5c869"/><text x="505" y="135" fill="#f5c869">590</text>
+              </g>
+              <g font-size="12" fill="#c7d4e6" text-anchor="middle">
+                <text x="95" y="212">旧流 20%</text>
+                <text x="177" y="212">35%</text>
+                <text x="259" y="212">50%</text>
+                <text x="341" y="212">65%</text>
+                <text x="423" y="212">80%</text>
+                <text x="505" y="212" fill="#f5c869" font-weight="700">关键帧优先</text>
+              </g>
+            </svg>
+          </div>
+          <p>客户端同时下载两路视频时不要平均分摊网速，把旧画面的带宽占比从 50% 提高到 80% 可以让平均卡顿从 1.33 秒降到 0.81 秒，如果进一步优先发送最紧要的关键帧还能继续降到 0.59 秒。</p>
+        </div>
+
+        <div class="panel pad stack">
+          <div class="mtitle" style="margin-bottom:0">
+            <span class="tag mint">优化 B</span>
+            <h2>限制服务器发送队列里的旧数据量</h2>
+          </div>
+          <div class="chart-wrap">
+            <svg viewBox="0 0 560 235" role="img" aria-label="限制服务器发送队列上限后的平均卡顿">
+              <rect x="0" y="0" width="560" height="235" fill="#101722"/>
+              <g stroke="#222e3f" stroke-width="1">
+                <line x1="65" y1="185" x2="535" y2="185"/>
+                <line x1="65" y1="147.5" x2="535" y2="147.5"/>
+                <line x1="65" y1="110" x2="535" y2="110"/>
+                <line x1="65" y1="72.5" x2="535" y2="72.5"/>
+                <line x1="65" y1="35" x2="535" y2="35"/>
+              </g>
+              <g font-size="11" fill="#9caec2" font-family="Cascadia Mono, Consolas, monospace" text-anchor="end">
+                <text x="55" y="189">0</text>
+                <text x="55" y="151">200</text>
+                <text x="55" y="114">400</text>
+                <text x="55" y="76">600</text>
+                <text x="55" y="39">800</text>
+              </g>
+              <line x1="65" y1="124.6" x2="535" y2="124.6" stroke="#929fff" stroke-width="1.5" stroke-dasharray="5 4"/>
+              <text x="530" y="142" font-size="11" fill="#929fff" text-anchor="end">无排队直接发送 322 ms</text>
+              <polyline fill="none" stroke="#45e9c5" stroke-width="3" points="115,68.4 240,68.4 365,110.3 490,121.0"/>
+              <g font-size="12" font-weight="700" font-family="Cascadia Mono, Consolas, monospace" text-anchor="middle">
+                <circle cx="115" cy="68.4" r="5.5" fill="#45e9c5"/><text x="115" y="55" fill="#45e9c5">622</text>
+                <circle cx="240" cy="68.4" r="5.5" fill="#45e9c5"/><text x="240" y="55" fill="#45e9c5">622</text>
+                <circle cx="365" cy="110.3" r="5.5" fill="#45e9c5"/><text x="365" y="97" fill="#45e9c5">399</text>
+                <circle cx="490" cy="121.0" r="6" fill="#45e9c5"/><text x="490" y="108" fill="#45e9c5">341</text>
+              </g>
+              <g font-size="12" fill="#c7d4e6" text-anchor="middle">
+                <text x="115" y="212">不限制</text>
+                <text x="240" y="212">512 kB</text>
+                <text x="365" y="212">128 kB</text>
+                <text x="490" y="212">32 kB</text>
+              </g>
+            </svg>
+          </div>
+          <p>如果服务器的发送队列里提前排了太多旧高清视频数据，就算决定切换低清，新画面也得等前面的旧数据发完，把排队上限限制在 32 kB 后平均卡顿就从 0.62 秒降到了 0.34 秒。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: 总结与局限 -->
+    <section class="slide" data-chapter="3" data-title="避免两路视频分摊网速并合理控制发送能明显减少卡顿">
+      <div class="shead">
+        <div>
+          <div class="kicker">04 &nbsp; / &nbsp; 汇报总结</div>
+          <h1>避免两路视频分摊网速并合理控制发送能明显减少卡顿</h1>
+        </div>
+        <span class="tag mint">STM_01 · 总结</span>
+      </div>
+      <div class="grid-3">
+        <div class="panel pad">
+          <span class="tag mint" style="margin-bottom:12px">结论 01 · 弱网优先服务器切换</span>
+          <p>网速变慢时服务器只传一路视频，避免了新旧两路视频分摊带宽，本机 5 轮真实播放平均少卡 1.75 秒，400 组模拟结果也完全一致。</p>
+        </div>
+        <div class="panel pad">
+          <span class="tag indigo" style="margin-bottom:12px">结论 02 · 网速充足时两边一样</span>
+          <p>只要网速明显高于视频码率，旧画面缓冲足够维持等待期间的播放，客户端和服务器切换都能做到零卡顿。</p>
+        </div>
+        <div class="panel pad">
+          <span class="tag amber" style="margin-bottom:12px">结论 03 · 三个因素共同起作用</span>
+          <p>除了避免两路视频分摊网速，什么时候切到低清、先发哪部分数据以及不要让旧数据在发送队列里排太长，都会直接影响卡顿时长。</p>
+        </div>
+      </div>
+      <div class="panel pad">
+        <h2 style="margin-bottom:10px">实验局限与后续计划</h2>
+        <p>本机实验已经跑通了真实的视频传输、解码和画面播放，但目前的限速和网络延迟是在电脑上用软件控制的，还没有测试公网随机丢包、不同传输协议以及声音和画面的同步，接下来可以在手机和真实公网环境下继续验证。</p>
+      </div>
+    </section>
+
+    <!-- SLIDE 13: 结尾页 -->
+    <section class="slide" data-chapter="-1" data-title="结尾页 · 感谢各位老师与同学聆听">
+      <div class="hero-card">
+        <div class="hero-icon">
+          <svg viewBox="0 0 40 40" width="42" height="42" fill="none" aria-hidden="true">
+            <path d="M4 13H14L23 27H35M4 27H14L23 13H35" stroke="#45e9c5" stroke-width="3.6"/>
+            <path d="M28 6L36 13L28 20M28 20L36 27L28 34" stroke="#45e9c5" stroke-width="3.4"/>
+          </svg>
+        </div>
+        <div class="kicker" style="margin-bottom:0">STM_01 &nbsp; / &nbsp; 汇报结束</div>
+        <h1 class="hero-title">感谢各位老师与同学聆听</h1>
+        <p class="hero-sub">以上为基于 SIGCOMM 2026 直播切流论文的原理复现、双屏动画演示与实验室数据分析，欢迎各位老师和同学提出建议并交流讨论。</p>
+        <div class="hero-actions">
+          <button class="primary open-lab-btn" data-lab="实验室.html#embed=demo">打开演示动画</button>
+          <button id="backHomeBtn">返回标题页</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="deckbar">
+    <div class="progress" id="progressBar" style="width:7.69%"></div>
+    <div class="fbar">
+      <div class="navbtns">
+        <button id="prevBtn">← 上一页</button>
+        <button id="nextBtn" class="primary">下一页 →</button>
+      </div>
+      <div class="dots-nav" id="dotsNav" aria-label="页码导航"></div>
+      <div class="keys">
+        <span><kbd>←</kbd> <kbd>→</kbd> 翻页</span>
+        <span><kbd>M</kbd> 目录</span>
+        <span><kbd>F</kbd> 全屏</span>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<!-- Table of Contents Drawer -->
+<dialog id="tocDialog">
+  <div class="dhead">
+    <h2>汇报目录（共 13 页）</h2>
+    <button class="square" id="closeToc" aria-label="关闭目录">✕</button>
+  </div>
+  <div class="toc-list" id="tocList"></div>
+</dialog>
+
+<!-- Interactive Lab Overlay Modal -->
+<dialog id="labModal">
+  <div class="modal-wrap">
+    <div class="mbar">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="tag mint">演示动画</span>
+        <strong style="font-size:15px">HTTP-FLV 双屏切流演示动画</strong>
+      </div>
+      <button id="closeLab">关闭窗口（Esc）</button>
+    </div>
+    <iframe id="modalLabFrame" data-src="实验室.html#embed=demo" title="双屏切流演示动画"></iframe>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const chapterBtns = [...document.querySelectorAll('#chapterNav button')];
+  const dotsNav = document.getElementById('dotsNav');
+  const tocList = document.getElementById('tocList');
+  const pageStamp = document.getElementById('pageStamp');
+  const progressBar = document.getElementById('progressBar');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const tocDialog = document.getElementById('tocDialog');
+  const labModal = document.getElementById('labModal');
+  const modalLabFrame = document.getElementById('modalLabFrame');
+  const labFrame = document.getElementById('labFrame');
+  let index = 0;
+
+  slides.forEach((s, i) => {
+    const dot = document.createElement('button');
+    dot.title = `${String(i + 1).padStart(2, '0')} · ${s.dataset.title}`;
+    dot.setAttribute('aria-label', dot.title);
+    dot.onclick = () => go(i);
+    dotsNav.appendChild(dot);
+
+    const item = document.createElement('button');
+    item.className = 'toc-item';
+    item.innerHTML = `<span class="toc-num">${String(i + 1).padStart(2, '0')}</span><span>${s.dataset.title}</span>`;
+    item.onclick = () => { go(i); tocDialog.close(); };
+    tocList.appendChild(item);
+  });
+
+  const dotBtns = [...dotsNav.children];
+  const tocItems = [...tocList.children];
+
+  function go(n) {
+    index = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle('active', i === index));
+    dotBtns.forEach((b, i) => b.classList.toggle('on', i === index));
+    tocItems.forEach((b, i) => b.classList.toggle('on', i === index));
+
+    const ch = Number(slides[index].dataset.chapter);
+    chapterBtns.forEach((b, i) => b.classList.toggle('on', i === ch));
+
+    // Lazy-load embedded lab iframe when arriving at Slide 05
+    if (index === 4 && labFrame && !labFrame.src) {
+      labFrame.src = labFrame.dataset.src;
+    }
+
+    const num = String(index + 1).padStart(2, '0');
+    const total = String(slides.length).padStart(2, '0');
+    pageStamp.textContent = `${num} / ${total}`;
+    progressBar.style.width = `${((index + 1) / slides.length) * 100}%`;
+    prevBtn.disabled = index === 0;
+    nextBtn.disabled = index === slides.length - 1;
+    history.replaceState(null, '', `#${index + 1}`);
+  }
+
+  prevBtn.onclick = () => go(index - 1);
+  nextBtn.onclick = () => go(index + 1);
+  document.getElementById('backHomeBtn').onclick = () => go(0);
+  chapterBtns.forEach(b => b.onclick = () => go(Number(b.dataset.target)));
+
+  document.getElementById('tocBtn').onclick = () => tocDialog.showModal();
+  document.getElementById('closeToc').onclick = () => tocDialog.close();
+  tocDialog.addEventListener('click', e => { if (e.target === tocDialog) tocDialog.close(); });
+
+  function openLabModal(src) {
+    const target = src || modalLabFrame.dataset.src;
+    if (modalLabFrame.dataset.loaded !== target) {
+      modalLabFrame.dataset.loaded = target;
+      modalLabFrame.src = 'about:blank';
+      setTimeout(() => { modalLabFrame.src = target; }, 20);
+    }
+    labModal.showModal();
+  }
+  document.getElementById('openLabTop').onclick = () => openLabModal(modalLabFrame.dataset.src);
+  document.querySelectorAll('.open-lab-btn').forEach(b => b.onclick = () => openLabModal(b.dataset.lab));
+  document.getElementById('closeLab').onclick = () => labModal.close();
+  labModal.addEventListener('click', e => { if (e.target === labModal) labModal.close(); });
+
+  document.getElementById('fullBtn').onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  };
+
+  document.getElementById('reloadLab').onclick = () => {
+    labFrame.src = 'about:blank';
+    setTimeout(() => { labFrame.src = labFrame.dataset.src; }, 20);
+  };
+
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (labModal.open) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+      if (!tocDialog.open) { e.preventDefault(); go(index + 1); }
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      if (!tocDialog.open) { e.preventDefault(); go(index - 1); }
+    } else if (e.key === 'Home') {
+      go(0);
+    } else if (e.key === 'End') {
+      go(slides.length - 1);
+    } else if (e.key.toLowerCase() === 'm') {
+      tocDialog.open ? tocDialog.close() : tocDialog.showModal();
+    } else if (e.key.toLowerCase() === 'f') {
+      document.getElementById('fullBtn').click();
+    }
+  });
+
+  const pairDiffs = [
+    -250,-170,-130, 0,0,0,0,0,0,0,0,
+    20,20,50,100,120,120,130,160,170,250,310,310,310,310,320,330,340,390,390,
+    430,450,470,500,510,530,550,570,590,620,630,690,700,710,750,810,900,940,950,960,
+    970,990,1030,1050,1080,1080,1120,1150,1160,1170,1200,1210,1240,1250,1300,1380,1390,1440,1460,1470,
+    1470,1500,1530,1540,1540,1540,1540,1560,1560,1570,1620,1630,1630,1650,1790,1840,1910,1930,1930,2010,
+    2040,2170,2230,2240,2310,2440,2710,2900,3430,3600
+  ];
+  const svg = document.getElementById('pairsChart');
+  const baseY = 264, scale = 0.056;
+  let out = `<rect x="0" y="0" width="740" height="330" fill="#101722"/>
+    <text x="16" y="22" font-size="13" fill="#9caec2">弱网降清晰度 100 组测试的卡顿差值（CES 减 SES，单位毫秒）</text>`;
+  [0, 1000, 2000, 3000, 4000].forEach(v => {
+    const y = baseY - v * scale;
+    out += `<line x1="66" y1="${y}" x2="720" y2="${y}" stroke="#222e3f" stroke-width="1"/>
+      <text x="56" y="${y + 4}" font-size="11" fill="#9caec2" font-family="Cascadia Mono, Consolas, monospace" text-anchor="end">${v.toLocaleString()}</text>`;
+  });
+  pairDiffs.forEach((v, i) => {
+    const x = 70 + i * 6.46;
+    if (v < 0) {
+      const h = Math.max(4, Math.abs(v) * scale);
+      out += `<rect x="${x.toFixed(1)}" y="${baseY}" width="4.6" height="${h.toFixed(1)}" rx="1" fill="#ff876f"/>`;
+    } else if (v === 0) {
+      out += `<rect x="${x.toFixed(1)}" y="${baseY - 1.5}" width="4.6" height="3" fill="#64778e"/>`;
+    } else {
+      const h = Math.max(2.5, v * scale);
+      out += `<rect x="${x.toFixed(1)}" y="${(baseY - h).toFixed(1)}" width="4.6" height="${h.toFixed(1)}" rx="1" fill="#45e9c5"/>`;
+    }
+  });
+  out += `<text x="70" y="314" font-size="13" font-weight="700" fill="#ff876f">CES 少卡 3 组</text>
+    <text x="392" y="314" font-size="13" font-weight="700" fill="#9caec2" text-anchor="middle">相同 8 组</text>
+    <text x="716" y="314" font-size="13" font-weight="700" fill="#45e9c5" text-anchor="end">SES 少卡 89 组</text>`;
+  svg.innerHTML = out;
+
+  const hashNum = Number(location.hash.replace('#', ''));
+  go(hashNum >= 1 && hashNum <= slides.length ? hashNum - 1 : 0);
+})();
+</script>
+</body>
+</html>

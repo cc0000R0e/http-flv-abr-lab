@@ -187,3 +187,17 @@ select:focus-visible{outline:2px solid var(--mint)}
  .lower>.row,.segments{max-width:100%}.segments{overflow-x:auto}
  .legend{line-height:1.8}.replay{gap:7px}
 }
+body.embed-demo{background:transparent;min-height:0;overflow-y:auto}
+body.embed-demo header,body.embed-demo .labbar,body.embed-demo .media,body.embed-demo footer,body.embed-demo #data,body.embed-demo #study,body.embed-demo #guide,body.embed-demo .config button{display:none!important}
+body.embed-demo .wrap{width:100%;max-width:none;padding:2px 4px}
+body.embed-demo .choices{margin:4px 0 8px}
+body.embed-demo .pair{gap:12px}
+body.embed-demo .mhead{padding:8px 14px}
+body.embed-demo .view canvas{max-height:28vh;object-fit:cover}
+body.embed-demo .stats{padding:8px 0}
+body.embed-demo .stat b{font-size:clamp(16px,1.5vw,22px)}
+body.embed-demo .flow{padding:7px 14px}
+body.embed-demo .timeline{margin-top:10px}
+body.embed-demo .timehead{padding:6px 14px 2px}
+body.embed-demo #graph{height:clamp(74px,11vh,105px);margin:0 16px 4px 12px}
+body.embed-demo .controls{padding:8px 14px}

@@ -344,4 +344,8 @@ function study(name) {
   }
 }
 $('exportStudy').onclick=()=>save('STM01_'+studyName+'_700.csv',FLV.csv(studyRows.flat()));
-reload({...presets.weak});requestAnimationFrame(loop);
+const _embed=location.search+location.hash;
+if(_embed.includes('embed=demo')) document.body.classList.add('embed-demo');
+reload({...presets.weak});
+if(_embed.includes('example=1032')) $('example').click();
+requestAnimationFrame(loop);
